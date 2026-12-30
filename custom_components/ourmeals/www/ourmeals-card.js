@@ -29,11 +29,19 @@ label{display:block}.flex,.bar,.person,.check{display:flex;align-items:center;ga
 .check{min-height:42px}.bar,.person{justify-content:space-between}
 .stack{display:grid;gap:12px}.bar{gap:4px}.line{padding:10px 0;border-bottom:1px solid var(--line)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:7px}
-.day{display:grid;grid-template-columns:76px 1fr;gap:5px;border-top:1px solid var(--line);padding:10px 0}
-.today{color:var(--accent);font-weight:600}.slot{padding:9px;background:var(--secondary-background-color,#8881);border-radius:12px}
-.meal{display:block;margin-top:5px;background:var(--card-background-color,#fff);text-align:left;color:inherit;width:100%}
-.meal small{display:block;margin-top:4px}.cancelled{text-decoration:line-through;color:var(--sub)}
-.add{width:100%;text-align:left;padding:6px}.stars{display:inline-flex}
+.views{display:grid;grid-template-columns:1fr 1.65fr 1fr;gap:3px;padding:3px;border:1px solid var(--line);border-radius:14px}
+.views button{min-height:36px;padding:4px;font-size:14px;border-radius:10px}
+.views [aria-pressed=true]{background:var(--accent);color:var(--text-primary-color,white);font-weight:600}
+.day{display:grid;grid-template-columns:76px 1fr;gap:5px;border-top:1px solid var(--line);padding:7px 0}
+.today{color:var(--accent);font-weight:600}.slot{padding:4px 7px;background:var(--secondary-background-color,#8881);border-radius:12px}
+.slot>.bar{flex-wrap:nowrap;min-height:34px}.slot>.bar strong{flex:1}
+.slot .add{padding:0;min-height:36px;width:36px;flex:none;font-size:21px}
+.meal{display:block;margin:2px 0 3px;padding:5px 7px;min-height:36px;line-height:1.55;
+  background:var(--card-background-color,#fff);text-align:left;color:inherit;width:100%;border-radius:8px}
+.meal .done{color:var(--success-color,#219653);font-weight:bold}
+.meal .tag,.meal .ritual{padding:2px 4px;line-height:1.3;vertical-align:middle;margin-inline-start:3px}
+.meal small{margin-inline-start:5px}.cancelled{text-decoration:line-through;color:var(--sub)}
+.stars{display:inline-flex}
 .stars button{font-size:26px;padding:0;width:40px;color:var(--sub)}.stars .lit{color:var(--warning-color,#cc8600)}
 .box{padding:11px;border:1px solid var(--line);border-radius:14px}.warn{color:var(--error-color,#c44)}
 .brand{width:34px;height:34px;border-radius:50%;flex:none}
@@ -64,7 +72,7 @@ textarea{resize:vertical;display:block;width:100%;margin:7px 0;font:inherit;font
 .rituals label{display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:9px;
   min-height:44px;padding:4px 7px;cursor:pointer}
 .rituals label:has(:checked){background:var(--wash);border-color:var(--accent)}
-.compact .day{grid-template-columns:1fr;gap:10px;padding-block:12px}
+.compact .day{grid-template-columns:1fr;gap:6px;padding-block:8px}
 .compact .day:first-child{border-top:none;padding-top:0}
 .compact .day:last-child{padding-bottom:0}
 .compact .day>strong{display:flex;gap:8px;align-items:baseline}
@@ -73,7 +81,7 @@ textarea{resize:vertical;display:block;width:100%;margin:7px 0;font:inherit;font
 .chip{padding:3px 6px;background:var(--wash);border-radius:6px}.suggest{width:100%;text-align:left}
 [hidden]{display:none!important}summary{cursor:pointer;padding:9px 0}details{border-bottom:1px solid var(--line)}
 @container(max-width:480px){.day{grid-template-columns:1fr}.grid{grid-template-columns:1fr}
-.slot{padding:8px}.day>strong{display:flex;gap:7px}button{min-height:44px}.stars button{width:42px}}
+.day>strong{display:flex;gap:7px}button{min-height:44px}.stars button{width:42px}}
 `;
 
 class OurMeals extends HTMLElement {
@@ -94,10 +102,11 @@ class OurMeals extends HTMLElement {
   }
   static getConfigElement(){return document.createElement("ourmeals-editor")}
   static getStubConfig(){return {title:"ourMeals"}}
-  get mode(){return ["today","today_tomorrow"].includes(this.config?.view)?this.config.view:"week"}
+  get mode(){return this.selectedView || (["today","today_tomorrow"].includes(this.config?.view)?this.config.view:"week")}
   getCardSize(){return {week:10,today_tomorrow:6,today:4}[this.mode]}
   setConfig(config){
     const previous=this.mode;
+    if(config.view!==this.config?.view)this.selectedView=null;
     this.config=config;
     if(previous!==this.mode){
       this.browseWeek=null;
@@ -139,6 +148,7 @@ class OurMeals extends HTMLElement {
     cancelled:this.t("Ausgefallen","Cancelled")}[s]}
   async request(action, args={}){
     const command={action,revision:this.data?.revision,view:this.mode,week:this.browseWeek,...args};
+    if(action==="suggest"||action==="accept")command.start=this.mode==="week"?this.data.week:this.data.today;
     if(!command.week) delete command.week;
     return this._hass.callWS({type:"ourmeals/request",command});
   }
@@ -187,15 +197,21 @@ class OurMeals extends HTMLElement {
     const title={plan:this.config?.title||"ourMeals",edit:this.t("Mahlzeit","Meal"),
       settings:this.t("Einstellungen","Settings"),stats:this.t("Statistik","Statistics"),
       detail:this.t("Gericht bearbeiten","Edit dish"),categoryPage:this.t("Kategorien & Regeln","Categories & rules"),
-      library:this.t("Gerichte","Dishes"),preview:this.t("Wochenvorschlag","Week suggestions")}[this.page];
+      library:this.t("Gerichte","Dishes"),preview:this.t("Vorschläge","Suggestions")+" · "+this.views[this.mode]}[this.page];
     this.main.innerHTML=`<div class="stack"><div class="bar"><div class="flex">
-      <img class="brand" alt="" src="/ourmeals-static/icon.png?v=0.3.0"><h2>${esc(title)}</h2></div>
+      <img class="brand" alt="" src="/ourmeals-static/icon.png?v=0.4.0"><h2>${esc(title)}</h2></div>
       <div class="flex">${this.page==="plan"?btn("library",this.t("Gerichte","Dishes"))+btn("stats",this.t("Statistik","Statistics"))+
         (this.admin?btn("settings",this.t("Einstellungen","Settings")):""):btn("back",this.t("‹ Zurück","‹ Back"))}
       </div></div>${this[this.page]()}</div>`;
   }
+  get views(){
+    return {today:this.t("Heute","Today"),today_tomorrow:this.t("Heute + Morgen","Today + tomorrow"),week:this.t("Woche","Week")};
+  }
   plan(){
     const {today,week,slots,meals,people}=this.data;
+    const switcher=`<div class="views" role="group" aria-label="${this.t("Ansicht","View")}">${
+      Object.entries(this.views).map(([key,label])=>`<button type="button" data-act="view" data-key="${key}"
+        aria-pressed="${this.mode===key}">${label}</button>`).join("")}</div>`;
     const compact=this.mode!=="week";
     const length=compact?(this.mode==="today"?1:2):7;
     const end=dateAt(week,6), dates=Array.from({length},(_,i)=>dateAt(compact?today:week,i));
@@ -210,35 +226,36 @@ class OurMeals extends HTMLElement {
       return `<div class="day" data-date="${iso}"><strong class="${iso===today?"today":""}">${heading}</strong>
         <div class="grid">${!active.length?`<small>${this.t("Keine Mahlzeiten eingerichtet","No meal slots configured")}</small>`:""}${active.map(s=>{
         const list=meals.filter(m=>m.date===iso&&m.slot===s.id);
-        return `<section class="slot"><div class="bar"><strong>${esc(s.name)}</strong><small>${s.time}</small></div>
+        const addLabel=esc(this.t("Gericht hinzufügen","Add dish")+" · "+s.name+" · "+this.date(iso,true));
+        return `<section class="slot"><div class="bar"><strong>${esc(s.name)}</strong><small>${s.time}</small>
+          ${s.days.includes(dow)?`<button type="button" class="add" data-act="add" data-key="${iso}|${s.id}"
+            aria-label="${addLabel}" title="${addLabel}">＋</button>`:""}</div>
           ${list.map(m=>{
             const names=people.filter(p=>p.id in m.votes).map(p=>p.name);
-            const rated=Object.values(m.votes).filter(Boolean);
-            const score=rated.length?this.score(rated.reduce((a,b)=>a+b)/rated.length):"";
-            return btn("edit",`<strong class="${m.status}">${esc(this.dish(m.dish))}</strong>
-              ${m.ritual?`<span class="ritual">↻ ${this.t("Ritual","Weekly")}</span>`:""}
-              ${this.tags(m.dish)}
-              <small>${names.length===people.length?this.t("Alle","Everyone"):esc(names.join(", "))}</small>
-              <small>${m.status==="eaten"?"✓ ":""}${this.status(m.status)} ${score}</small>`,m.id,"meal");
-          }).join("")}
-          ${s.days.includes(dow)?btn("add","＋ "+this.t("Gericht","Dish"),iso+"|"+s.id,"add"):""}</section>`;
+            const done=m.status==="eaten"?`<span class="done" role="img" aria-label="${this.status(m.status)}">✓</span>&nbsp;`:"";
+            const ritual=this.t("Ritual","Weekly");
+            const repeat=m.ritual?`<span class="ritual" role="img" title="${ritual}" aria-label="${ritual}">↻</span>`:"";
+            const group=names.length===people.length?"":`<small>${esc(names.join(", "))}</small>`;
+            return btn("edit",`${done}<strong class="${m.status}" title="${this.status(m.status)}">${esc(this.dish(m.dish))}</strong>${repeat}${this.icons(m.dish)}${group}`,m.id,"meal");
+          }).join("")}</section>`;
       }).join("")}</div></div>`;
     }).join("");
-    if(compact)return `<div class="compact">${days}</div>`;
-    return `<div class="bar">${btn("prev","‹ "+this.t("Zurück","Prev"))}<strong>${this.date(week)} – ${this.date(end)} ${end.slice(0,4)}</strong>
+    if(compact)return switcher+`<div class="compact">${days}</div>`+btn("suggest",
+      length===1?this.t("Für heute vorschlagen","Suggest for today"):this.t("Für beide Tage vorschlagen","Suggest for both days"),"","soft");
+    return switcher+`<div class="bar">${btn("prev","‹ "+this.t("Zurück","Prev"))}<strong>${this.date(week)} – ${this.date(end)} ${end.slice(0,4)}</strong>
       ${btn("next",this.t("Weiter","Next")+" ›")}</div>
       <div class="bar">${btn("today",this.t("Diese Woche","This week"))}
       ${btn("suggest",this.t("Freie Mahlzeiten füllen","Suggest meals"),"","soft")}</div><div>${days}</div>
       ${this.config?.show_goals===false?"":this.goals()}`;
   }
   preview(){
-    if(!this.picks.length) return `<p>${this.t("Keine passenden Gerichte. Prüfe freie Mahlzeiten, Eignung, Wochenlimits und Wiederholungspause.","No matches. Check free slots, dish suitability, weekly limits and repeat interval.")}</p>${this.goals()}`;
+    if(!this.picks.length) return `<p>${this.t("Keine passenden Gerichte. Prüfe freie Mahlzeiten, Eignung, Wochenlimits und Wiederholungspause.","No matches. Check free slots, dish suitability, weekly limits and repeat interval.")}</p>${this.previewGoals([])}`;
     return this.picks.map((p,i)=>`<label class="check box"><input type="checkbox" class="pick" value="${i}" checked>
       <span>${this.date(p.date,true)} · ${esc(this.getSlot(p.slot).name)}<br><strong>${esc(this.dish(p.dish))}</strong><br>
       ${this.tags(p.dish)}${this.dishInfo(p.dish)}
       <small>${this.t("Bewertung der Gruppe","Group rating")} ${this.score(p.average)} · ${p.last?this.t("Zuletzt","Last")+" "+p.last:this.t("Neu","New")}</small>
       ${this.reasons(p)}</span></label>`).join("")+
-      `<div id="preview-goals" aria-live="polite">${this.goals(this.picks)}</div>`+
+      `<div id="preview-goals" aria-live="polite">${this.previewGoals(this.picks)}</div>`+
       `<div class="bar">${btn("suggest",this.t("Neu würfeln","Shuffle"))}${btn("accept",this.t("Auswahl einplanen","Apply selection"),"","primary")}</div>`;
   }
   edit(){
@@ -274,6 +291,12 @@ class OurMeals extends HTMLElement {
   dishRow(key){return this.data.dishes.find(d=>d.id===key)}
   tag(c){
     return `<span class="tag" style="--tag:${esc(c.color)}">${esc(c.icon)} ${esc(c.name)}</span>`;
+  }
+  icons(key){
+    return (this.dishRow(key)?.categories||[]).map(i=>{
+      const c=this.category(i),name=esc(c.name);
+      return `<span class="tag" role="img" style="--tag:${esc(c.color)}" title="${name}" aria-label="${name}">${esc(c.icon.trim()||"🏷️")}</span>`;
+    }).join("");
   }
   tags(key){
     const ids=this.dishRow(key)?.categories||[];
@@ -358,8 +381,15 @@ class OurMeals extends HTMLElement {
     if(p.repeated.length)out.push(this.t("Kürzlich geplant, geringer gewichtet","Recently planned, lower weight")+" · "+names(p.repeated));
     return out.map(line=>`<br><small>${line}</small>`).join("");
   }
-  goals(picks=[]){
-    const {weekly,counts}=this.data;
+  previewGoals(picks){
+    const {week,counts,next_counts}=this.data;
+    if(!next_counts)return this.goals(picks);
+    const next=dateAt(week,7);
+    return this.goals(picks.filter(p=>p.date<next),counts,week)+
+      this.goals(picks.filter(p=>p.date>=next),next_counts,next);
+  }
+  goals(picks=[],counts=this.data.counts,week=null){
+    const {weekly}=this.data;
     if(!weekly.length)return "";
     const rows=weekly.map((r,i)=>{
       const num=counts[i]+picks.filter(p=>r.days.includes(weekday(p.date))&&(!r.slots.length||r.slots.includes(p.slot))
@@ -375,7 +405,8 @@ class OurMeals extends HTMLElement {
       return `<div class="goal"><div>${this.tag(this.category(r.category))}</div><b>${num}× / ${target}</b>
         <small>${scope} ${note?`· <span class="${tone}">${note}</span>`:""}</small></div>`;
     }).join("");
-    return `<details class="goals" open><summary>${this.t("Wochenziele","Weekly goals")}</summary>${rows}</details>`;
+    const range=week?` · ${this.date(week)} – ${this.date(dateAt(week,6))}`:"";
+    return `<details class="goals" open><summary>${this.t("Wochenziele","Weekly goals")}${range}</summary>${rows}</details>`;
   }
   categoryPage(){
     const {categories,weekly,sources}=this.cats;
@@ -554,7 +585,7 @@ class OurMeals extends HTMLElement {
     }
     if(el.classList.contains("pick")){
       const selected=this.all(".pick:checked").map(node=>this.picks[+node.value]);
-      this.find("#preview-goals").innerHTML=this.goals(selected);
+      this.find("#preview-goals").innerHTML=this.previewGoals(selected);
       this.find('[data-act="accept"]').disabled=!selected.length;
       return;
     }
@@ -659,6 +690,16 @@ class OurMeals extends HTMLElement {
     if(a.startsWith("cat-")||a==="save-categories")return this.categoryAction(a,k);
     if(a==="back"&&["categoryPage","detail"].includes(this.page)){this.page="library";this.render();return}
     if(a==="back"){this.page="plan";return this.load()}
+    if(a==="view"){
+      if(k===this.mode)return;
+      this.busy=true;
+      try{
+        const data=await this.request("view",{view:k,week:null});
+        this.selectedView=k;this.browseWeek=null;this.data=data;this.render();
+        this.find(`.views [data-key="${k}"]`).focus({preventScroll:true});
+      }finally{this.busy=false}
+      return;
+    }
     if(["today","prev","next"].includes(a)){
       this.browseWeek=a==="today"?null:dateAt(this.data.week,a==="prev"?-7:7);
       return this.load();
@@ -746,7 +787,7 @@ class Editor extends HTMLElement {
     const de=this.lang?.startsWith("de");
     this.shadowRoot.innerHTML=`<style>${css}</style><div class="stack">
     <label>${de?"Titel":"Title"}<input name="title" value="${esc(c.title||"ourMeals")}"></label>
-    <label>${de?"Ansicht":"View"}<select name="view">
+    <label>${de?"Startansicht":"Default view"}<select name="view">
     ${opt("week",de?"Eine Woche":"One week",!c.view||c.view==="week")}
     ${opt("today_tomorrow",de?"Heute + Morgen":"Today + tomorrow",c.view==="today_tomorrow")}
     ${opt("today",de?"Nur heute":"Today only",c.view==="today")}</select></label>

@@ -54,15 +54,39 @@ class Store:
             week = day(cmd.get("week", today.isoformat())) if view == "week" else today
             week -= timedelta(days=week.weekday())
             check(1900 <= week.year <= 9998)
+            start = week if view == "week" else today
+            length = {"week": 7, "today": 1, "today_tomorrow": 2}[view]
+            visible = [start + timedelta(days=i) for i in range(length)]
+            weeks = sorted({d - timedelta(days=d.weekday()) for d in visible})
             report = None
             if action != "view":
                 check(cmd.get("revision") == rev, "conflict")
+                if action in ("suggest", "accept"):
+                    check(cmd.get("start", start.isoformat()) == start.isoformat(), "conflict")
                 if action == "suggest":
-                    return Week(data, week).suggest(today)
+                    picks = []
+                    for monday in weeks:
+                        plan = Week(data, monday, visible)
+                        batch = plan.suggest(today)
+                        picks.extend(batch)
+                        # This request-local snapshot is never written to SQLite.
+                        # Monday needs Sunday's picks for repeat and variety rules.
+                        if batch and monday != weeks[-1]:
+                            plan.accept(batch, today)
+                    return picks
                 if action == "import":
                     data = upgrade(cmd["backup"], self.german)
                 elif action == "accept":
-                    Week(data, week).accept(cmd["items"], today)
+                    items = cmd["items"]
+                    check(isinstance(items, list) and items, "conflict")
+                    batches = {monday: [] for monday in weeks}
+                    for item in items:
+                        when = day(item["date"])
+                        check(when in visible, "conflict")
+                        batches[when - timedelta(days=when.weekday())].append(item)
+                    for monday, batch in batches.items():
+                        if batch:
+                            Week(data, monday, visible).accept(batch, today)
                 else:
                     report = edit(data, cmd, today)
                 validate(data, today)
@@ -70,11 +94,10 @@ class Store:
                     rev += 1
                     db.execute("UPDATE household SET revision=?, document=? WHERE id=1",
                                (rev, json.dumps(data, ensure_ascii=False)))
-            start = week if view == "week" else today
-            length = {"week": 7, "today": 1, "today_tomorrow": 2}[view]
             return dict(revision=rev, today=today.isoformat(), week=week.isoformat(), view=view,
                         report=report, categories=data["categories"], sources=data["sources"],
                         weekly=data["weekly"], counts=Week(data, week).counts,
+                        next_counts=Week(data, weeks[1]).counts if len(weeks) > 1 else None,
                         people=data["people"], slots=data["slots"], rules=data["rules"],
                         dishes=data["dishes"], stats=stats(data),
                         meals=occurrences(data, start, length))

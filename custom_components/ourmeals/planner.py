@@ -15,9 +15,10 @@ def applies(rule, when, slot_id):
 
 
 class Week:
-    def __init__(self, data, monday):
+    def __init__(self, data, monday, visible=None):
         self.data = data
         self.monday = monday
+        self.visible = visible
         self.rules = data["weekly"]
         self.slots = index(data["slots"])
         self.dishes = index(data["dishes"])
@@ -52,7 +53,7 @@ class Week:
     def available(self, today):
         for offset in range(7):
             when = self.monday + timedelta(days=offset)
-            if when < today:
+            if when < today or (self.visible is not None and when not in self.visible):
                 continue
             for slot in sorted(self.slots.values(), key=lambda s: s["time"]):
                 if (slot["auto"] and when.isoweekday() in slot["days"]

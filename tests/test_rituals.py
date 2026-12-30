@@ -53,6 +53,58 @@ class RitualTests(unittest.TestCase):
         with self.assertRaises(Invalid):
             self.call(view="unknown")
 
+    def test_today_and_two_day_scope(self):
+        monday = SUNDAY + timedelta(days=1)
+        today = self.call("suggest", now=monday, view="today", week="2024-01-15")
+        self.assertEqual([p["date"] for p in today], ["2024-01-01"])
+        both = self.call("suggest", now=monday, view="today_tomorrow")
+        self.assertEqual([p["date"] for p in both], ["2024-01-01", "2024-01-02"])
+        with self.assertRaisesRegex(Invalid, "conflict"):
+            self.call("accept", now=monday, view="today", items=both)
+        with self.assertRaisesRegex(Invalid, "conflict"):
+            self.call("accept", now=monday+timedelta(days=1), view="today_tomorrow",
+                      items=both[1:], start="2024-01-01")
+        self.assertEqual(self.call("export")["meals"], [])
+        self.call("accept", now=monday, view="today", items=today)
+        self.assertEqual([m["date"] for m in self.call("export")["meals"]], ["2024-01-01"])
+
+    def test_sunday_monday_ritual_and_pause(self):
+        self.schedule(self.ritual)
+        view = "today_tomorrow"
+        picks = self.call("suggest", view=view)
+        self.assertEqual([(p["date"], p["slot"]) for p in picks], [(str(SUNDAY), self.lunch)])
+        self.assertEqual(self.call("export")["meals"], [])
+        repeat = dict(picks[0], date="2024-01-01", slot=self.dinner)
+        with self.assertRaisesRegex(Invalid, "conflict"):
+            self.call("accept", view=view, items=[repeat, *picks])
+        self.assertEqual(self.call("export")["meals"], [])
+        self.call("add_dishes", names=["Suppe"])
+        both = self.call("suggest", view=view)
+        self.assertEqual([p["date"] for p in both], [str(SUNDAY), "2024-01-01"])
+        self.assertNotEqual(both[0]["dish"], both[1]["dish"])
+        self.call("accept", view=view, items=both[::-1])
+        self.assertEqual(len(self.v["meals"]), 3)
+        self.assertEqual(len(self.call("export")["meals"]), 2)
+
+    def test_separate_weekly_limits_include_hidden_days(self):
+        self.schedule(self.ritual)
+        self.call("dish_details", id=self.v["dishes"][1]["id"],
+                  details=dict(self.details, auto=True))
+        rule = dict(category=self.details["categories"][0], kind="max", target=1,
+                    slots=[], days=list(range(1, 8)))
+        self.call("categories", weekly=[rule], sources=[], categories=self.v["categories"])
+        view = "today_tomorrow"
+        self.assertEqual(self.call(view=view)["next_counts"], [1])  # Next Sunday's bread
+        self.assertFalse(self.call("suggest", view=view))
+        self.schedule()
+        self.save(date="2023-12-29")
+        self.assertEqual(self.call(view=view)["counts"], [1])
+        self.assertEqual(self.v["next_counts"], [0])
+        picks = self.call("suggest", view=view)
+        self.assertEqual([p["date"] for p in picks], ["2024-01-01"])
+        self.call("accept", view=view, items=picks)
+        self.assertEqual(self.v["next_counts"], [1])
+
     def test_repeat_is_stable_not_backdated_or_precounted(self):
         self.schedule(self.ritual)
         first = self.v["meals"][0]

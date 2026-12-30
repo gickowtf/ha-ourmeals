@@ -75,6 +75,8 @@ def smoke(page, db):
     act("edit").nth(1).wait_for()
     assert "Ada" in act("edit").first.inner_text()
     assert "Bo" in act("edit").last.inner_text()
+    eaten = act("edit").first.inner_text()
+    assert eaten.startswith("✓") and "Gegessen" not in eaten and "★" not in eaten
     act("stats").click()
     assert "5,0" in page.locator("summary").first.inner_text()
     assert "3,0" in page.locator("summary").nth(1).inner_text()
@@ -128,13 +130,16 @@ def smoke(page, db):
     assert page.locator(".note").inner_text() == "Test note"
     act("planned").click()
     page.get_by_text("✓ Erfüllt", exact=True).wait_for()
+    rice = page.locator(".meal").filter(has_text="Pilzrisotto")
+    assert rice.locator(".tag").count() == 2 and "Weekend" not in rice.inner_text()
+    assert rice.locator('[title="Weekend"]').inner_text() == "🍕"
     for width in [340, 900]:
         page.set_viewport_size({"width": width, "height": 800})
         assert page.evaluate("document.body.scrollWidth <= window.innerWidth")
     act("library").click()
-    page.locator("#dish-names").fill("Brot")
+    page.locator("#dish-names").fill("Brot\nSuppe\nSalat\nEintopf")
     act("dish-add").click()
-    page.get_by_text("1 hinzugefügt", exact=False).wait_for()
+    page.get_by_text("4 hinzugefügt", exact=False).wait_for()
     page.locator("#dish-search").fill("Brot")
     act("dish-details").click()
     sunday = page.locator(".rituals fieldset").filter(has_text="Abendessen")
@@ -171,6 +176,33 @@ def smoke(page, db):
     act("next").click()
     page.locator('[data-date="2026-03-15"] .meal .ritual').wait_for()
     assert page.locator(".day").count() == 7
+    page.set_viewport_size({"width": 320, "height": 800})
+
+    def switch(mode, days):
+        button = f'.views [data-key="{mode}"]'
+        page.locator(button).click()
+        page.locator(button + '[aria-pressed=true]').wait_for()
+        assert page.locator(".day").count() == days
+        assert page.evaluate("document.body.scrollWidth <= window.innerWidth")
+
+    switch("today", 1)
+    assert page.locator(".day").get_attribute("data-date") == "2026-03-08"
+    act("suggest").click()
+    act("accept").wait_for()
+    assert page.evaluate("""document.querySelector("ourmeals-card").picks.every(
+        p=>p.date==="2026-03-08")""")
+    act("back").click()
+    switch("today_tomorrow", 2)
+    act("suggest").click()
+    act("accept").wait_for()
+    assert page.locator("#preview-goals .goals").count() == 2
+    assert page.evaluate("""new Set(document.querySelector("ourmeals-card").picks.map(
+        p=>p.date)).size""") == 2
+    act("accept").click()
+    page.locator('.views [data-key="today_tomorrow"][aria-pressed=true]').wait_for()
+    assert page.locator('[data-date="2026-03-09"] .meal').count() > 0
+    switch("week", 7)
+    assert page.locator(".cancelled").inner_text() == "Brot"
     assert not errors, errors
 
 
