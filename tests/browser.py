@@ -18,6 +18,7 @@ def smoke(page, db):
     page.add_script_tag(path=str(COMP / "www" / "ourmeals-card.js"))
     page.evaluate("""() => {
         const card = document.createElement('ourmeals-card');
+        card.preview = false;  // Home Assistant assigns this on dashboard cards.
         card.setConfig({title:'Weekly plan'});
         document.body.append(card);
         card.hass = {user:{is_admin:true},states:{},language:'de',callWS:window.callStore};

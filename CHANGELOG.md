@@ -1,3 +1,11 @@
+## ourMeals 0.4.1
+
+- **Freie Mahlzeiten füllen** öffnet die Vorschläge wieder. Die Karte verwendet für die Vorschlagsansicht einen eigenen Namen, damit Home Assistant sie mit seiner Eigenschaft `preview` nicht überschreibt.
+- Der Browsertest bildet diese Eigenschaft jetzt in allen drei Ansichten nach.
+- Nach dem Update Home Assistant neu starten und das Dashboard neu laden. Die Datenbank bleibt unverändert.
+
+**English** · Fixed the suggestion screen in all three views by avoiding a name collision with Home Assistant's `preview` property. Restart Home Assistant and reload the dashboard after updating.
+
 ## ourMeals 0.4.0
 
 - Direkt auf der Karte zwischen **Heute**, **Heute + Morgen** und **Woche** wechseln. Der Karteneditor legt die Startansicht fest.

@@ -197,9 +197,9 @@ class OurMeals extends HTMLElement {
     const title={plan:this.config?.title||"ourMeals",edit:this.t("Mahlzeit","Meal"),
       settings:this.t("Einstellungen","Settings"),stats:this.t("Statistik","Statistics"),
       detail:this.t("Gericht bearbeiten","Edit dish"),categoryPage:this.t("Kategorien & Regeln","Categories & rules"),
-      library:this.t("Gerichte","Dishes"),preview:this.t("Vorschläge","Suggestions")+" · "+this.views[this.mode]}[this.page];
+      library:this.t("Gerichte","Dishes"),suggestionsPage:this.t("Vorschläge","Suggestions")+" · "+this.views[this.mode]}[this.page];
     this.main.innerHTML=`<div class="stack"><div class="bar"><div class="flex">
-      <img class="brand" alt="" src="/ourmeals-static/icon.png?v=0.4.0"><h2>${esc(title)}</h2></div>
+      <img class="brand" alt="" src="/ourmeals-static/icon.png?v=0.4.1"><h2>${esc(title)}</h2></div>
       <div class="flex">${this.page==="plan"?btn("library",this.t("Gerichte","Dishes"))+btn("stats",this.t("Statistik","Statistics"))+
         (this.admin?btn("settings",this.t("Einstellungen","Settings")):""):btn("back",this.t("‹ Zurück","‹ Back"))}
       </div></div>${this[this.page]()}</div>`;
@@ -248,7 +248,7 @@ class OurMeals extends HTMLElement {
       ${btn("suggest",this.t("Freie Mahlzeiten füllen","Suggest meals"),"","soft")}</div><div>${days}</div>
       ${this.config?.show_goals===false?"":this.goals()}`;
   }
-  preview(){
+  suggestionsPage(){
     if(!this.picks.length) return `<p>${this.t("Keine passenden Gerichte. Prüfe freie Mahlzeiten, Eignung, Wochenlimits und Wiederholungspause.","No matches. Check free slots, dish suitability, weekly limits and repeat interval.")}</p>${this.previewGoals([])}`;
     return this.picks.map((p,i)=>`<label class="check box"><input type="checkbox" class="pick" value="${i}" checked>
       <span>${this.date(p.date,true)} · ${esc(this.getSlot(p.slot).name)}<br><strong>${esc(this.dish(p.dish))}</strong><br>
@@ -731,7 +731,7 @@ class OurMeals extends HTMLElement {
     }else if(a==="stats"){this.page="stats"}
     else if(a==="suggest"){
       this.busy=true;
-      try{this.picks=await this.request("suggest");this.page="preview"}finally{this.busy=false}
+      try{this.picks=await this.request("suggest");this.page="suggestionsPage"}finally{this.busy=false}
     }else if(a==="accept"){
       const items=this.all(".pick:checked").map(el=>this.picks[+el.value]);
       if(items.length) return this.commit("accept",{items});
