@@ -16,7 +16,7 @@ Alternativ den Inhalt von `ourmeals.zip` in das Verzeichnis `config/custom_compo
 
 ### Ansicht je Dashboard-Karte
 
-Im **Karteneditor → Ansicht** lässt sich der Zeitraum für jede Karte separat einstellen. Alle Karten verwenden denselben Haushalt.
+Oben auf der Karte wechselst du direkt zwischen **Heute**, **Heute + Morgen** und **Woche**. Die Auswahl gilt für diese Karte, bis sie neu geladen wird. Unter **Karteneditor → Startansicht** legst du fest, welche Ansicht danach erscheint. Alle Karten verwenden denselben Haushalt.
 
 | Ansicht | YAML-Wert für `view` | Anzeige |
 |---|---|---|
@@ -24,7 +24,9 @@ Im **Karteneditor → Ansicht** lässt sich der Zeitraum für jede Karte separat
 | Heute + Morgen | `today_tomorrow` | Zwei aufeinanderfolgende Tage, auch von Sonntag auf Montag. |
 | Nur heute | `today` | Nur der aktuelle Tag in der Zeitzone von Home Assistant. |
 
-Die Tagesansichten erlauben weiterhin das Eintragen, Ändern und Bewerten. Sie folgen dem lokalen Tageswechsel. Die Wochenansicht folgt dem Wochenwechsel, solange du keine andere Woche ausgewählt hast. Mit **Diese Woche** kehrst du zur automatischen Anzeige zurück.
+Die Tagesansichten folgen dem lokalen Tageswechsel. Beim Wechsel zu **Woche** öffnet sich die aktuelle Woche. Wenn du vor- oder zurückblätterst, bleibt die gewählte Woche stehen. Mit **Diese Woche** kehrst du zur automatischen Anzeige zurück.
+
+Ein **✓** vor dem Gericht bedeutet, dass es als gegessen bestätigt wurde. **↻** kennzeichnet ein Ritual. Die farbig umrahmten Emojis zeigen die Kategorien. Essen nur einzelne Personen mit, stehen ihre Namen beim Gericht. Tippe auf das Gericht, um Kategorienamen zu lesen oder Sterne zu vergeben.
 
 ### Wöchentliche Rituale
 
@@ -78,8 +80,8 @@ Der Planer prüft zuerst Obergrenzen und die Eignung der Gerichte. Er sucht dann
 
 ### Am Familientisch
 
-- **＋ Gericht** legt einen Eintrag an. Beim Speichern merkt sich ourMeals den Namen. Beim nächsten Mal reicht ein Teil davon, etwa „Spag“. Großschreibung und zusätzliche Leerzeichen erzeugen kein zweites Gericht.
-- Für verschiedene Teller beim selben Abendessen **＋ Gericht** mehrfach verwenden. Die Haken gelten pro Gericht. Wer auch Nachtisch isst, kann bei beiden Gerichten dabei sein.
+- Das **＋** neben der Uhrzeit legt einen Eintrag an. Beim Speichern merkt sich ourMeals den Namen. Beim nächsten Mal reicht ein Teil davon, etwa „Spag“. Großschreibung und zusätzliche Leerzeichen erzeugen kein zweites Gericht.
+- Für verschiedene Teller beim selben Abendessen **＋** mehrfach verwenden. Die Haken gelten pro Gericht. Wer auch Nachtisch isst, kann bei beiden Gerichten dabei sein.
 - **Plan speichern** merkt ein Essen vor. Über das Gericht lassen sich Datum, Mahlzeit, Name und Teilnehmer ändern. **Ausgefallen** lässt den Eintrag sichtbar und blockiert Zufallsvorschläge für diesen Termin.
 - **Als gegessen speichern** zählt das Gericht einmal. Anwesende ohne Sterne zählen als Teilnehmer. Erneutes Tippen auf denselben Stern löscht eine Wertung. Bei einem korrigierten Ergebnis bleibt die Anzahl gleich.
 - Vor der Änderung von Gericht oder Datum eines bestätigten Essens die Bestätigung zurücknehmen. Dabei gehen die Sterne dieses Eintrags verloren. Einträge mit Historie schützen verwendete Personen und Mahlzeiten vor dem Löschen. Umbenennen ändert auch die Anzeige alter Einträge.
@@ -88,7 +90,9 @@ Der Planer prüft zuerst Obergrenzen und die Eignung der Gerichte. Er sucht dann
 
 Die Statistik berechnet für jedes Gericht zunächst den persönlichen Mittelwert. Aus diesen Werten entsteht die Familienwertung. Wer öfter abstimmt, hat damit dasselbe Gewicht wie andere Personen. Fehlende Sterne werden ausgelassen.
 
-**Freie Mahlzeiten füllen** berücksichtigt leere, freigeschaltete Termine ab heute in der angezeigten Woche. Pro Woche erscheint jedes vorgeschlagene Gericht höchstens einmal. Der Mindestabstand gilt zu geplanten und gegessenen Gerichten vor und nach dem Termin. Bei sieben Tagen Abstand ist das nächste Wochenende am selben Wochentag wieder möglich.
+Die Vorschläge betreffen nur freie, freigeschaltete Mahlzeiten ab heute im sichtbaren Zeitraum. **Für heute vorschlagen** berücksichtigt nur den aktuellen Tag, **Für beide Tage vorschlagen** zusätzlich morgen. **Freie Mahlzeiten füllen** gilt für die angezeigte Woche. Erst **Auswahl einplanen** speichert die angehakten Vorschläge.
+
+Wochenziele und Obergrenzen berücksichtigen auch Einträge außerhalb des sichtbaren Zeitraums in derselben Woche. Am Sonntag zeigt die Vorschau für **Heute + Morgen** die Ziele beider Wochen getrennt an. Pro Woche erscheint jedes vorgeschlagene Gericht höchstens einmal. Der Mindestabstand gilt über Wochengrenzen hinweg zu geplanten und gegessenen Gerichten vor und nach dem Termin. Bei sieben Tagen Abstand ist das nächste Wochenende am selben Wochentag wieder möglich.
 
 Die Auswahl wird ausgelost. Die relative Gewichtung ergibt sich aus der quadrierten Gruppenwertung geteilt durch 25 und dem zeitlichen Abstand zum nächsten Vorkommen, der bei 28 Tagen den Maximalwert erreicht. Beide Anteile haben getrennt einstellbare Gewichte von 0 bis 100. Unbewertete Gerichte starten mit einem neutralen Rechenwert von 3. In der Vorschau stehen die tatsächliche Gruppenwertung und das letzte Essensdatum. Nur ausgewählte Vorschläge werden übernommen. Wenn Gerichte fehlen, bleiben Felder frei.
 
@@ -107,7 +111,7 @@ Die Auswahl wird ausgelost. Die relative Gewichtung ergibt sich aus der quadrier
 3. Reload the dashboard and select **ourMeals** in the card picker. The integration loads the frontend module automatically. The visual card editor supports title, language and the update sensor. If the entity was renamed, select its actual ID.
 4. Open **Settings** inside the card as an administrator to configure members, meal times, weekdays, default participants, rating options and planning weights.
 
-Add multiple dishes per meal using **＋ Dish**. Each dish has independent attendees and optional stars. Mark it eaten once and edit ratings later. The family average gives each person's average equal weight. Review suggestions before applying them. Existing entries are preserved.
+Add multiple dishes per meal using **＋** next to the time. Each dish has independent attendees and optional stars. A check mark before a dish means it was eaten. Framed emoji show categories. Tap the dish to see category names or edit ratings. The family average gives each person's average equal weight. Review suggestions before applying them. Existing entries are preserved.
 
 The household is stored in `ourmeals.sqlite3` in the HA configuration directory and survives removal. Anyone with sensor read access can view the shared plan and ratings. Editing requires control permission. Admins can export personal data or replace all data from a backup. Export before importing. Imports are limited to 5 MB.
 
@@ -123,13 +127,15 @@ Each category counts once per date and meal slot, across planned and eaten dishe
 
 ### Card views and weekly rituals
 
-Use **Card editor → View** to select **One week** (`week`, default), **Today + tomorrow** (`today_tomorrow`) or **Today only** (`today`) per card. Day views follow Home Assistant's local date across week and year boundaries. Edit and rate meals directly in either compact view. Use week view for navigation, weekly goals and automatic suggestions.
+Switch between **Today**, **Today + tomorrow** and **Week** directly on the card. Reloading the card restores the **Card editor → Default view** setting (`today`, `today_tomorrow` or `week`, the default). Day views follow Home Assistant's local date across week and year boundaries. Switching to week view opens the current week.
+
+Suggestions fill only visible, enabled, empty slots from today onwards. Apply the selection to save it. Weekly targets and limits include meals on hidden days. On Sundays, the two-day preview shows separate totals for each week. Repeat intervals still apply across the week boundary.
 
 For a fixed meal such as homemade bread every Sunday evening, open **Dishes → Details → Weekly ritual**, select **Su** in the **Dinner** row and save. Choose any combination of the available weekdays and meal slots. Meals appear from setup day onwards, using the slot's default participants. The planner reserves these slots and excludes recurring dishes from random suggestions. Planned rituals count towards weekly goals. Confirm them as eaten for statistics.
 
 Edit a single occurrence or select **Skip this time** without changing future weeks. Clear the repeat checkboxes to end the series. Only individually saved occurrences, ratings and exceptions are retained after removal. Archiving pauses recurrence.
 
-Version 0.3.0 automatically upgrades household data and imports backups from 0.1.x and 0.2.x. Export a backup with your current version before updating for rollback. New backups use format 3 and cannot be opened by earlier versions.
+Version 0.4.0 keeps the same data and backup format as 0.3.0. Older household data and backups from 0.1.x and 0.2.x are upgraded automatically. Export a backup before updating for rollback. Versions before 0.3.0 cannot open format 3 backups.
 
 ### Optional YAML
 

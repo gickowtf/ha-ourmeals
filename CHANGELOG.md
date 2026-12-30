@@ -1,3 +1,12 @@
+## ourMeals 0.4.0
+
+- Direkt auf der Karte zwischen **Heute**, **Heute + Morgen** und **Woche** wechseln. Der Karteneditor legt die Startansicht fest.
+- Vorschläge nur für die sichtbaren Tage erstellen und übernehmen. Bestehende Einträge und Rituale bleiben erhalten. Die Vorschau zeigt sonntags die Ziele beider Wochen getrennt, wenn auch Montag sichtbar ist.
+- Der Plan zeigt den Haken vor dem Gericht und farbig gerahmte Kategorie-Emojis daneben. Auf das Gericht tippen, um Bewertungen zu bearbeiten. Das **＋** neben der Uhrzeit fügt ein Gericht hinzu.
+- Nach dem Update Home Assistant neu starten und das Dashboard neu laden. Das Datenformat bleibt unverändert.
+
+**English** · Switch views on the card. Suggestions cover visible days only and respect full-week limits. Compact dish rows show a check mark and category emoji. Tap a dish to rate it. Restart Home Assistant and reload the dashboard after updating.
+
 ## ourMeals 0.3.0
 
 - **Karteneditor → Ansicht** bietet pro Karte eine Woche, heute und morgen oder nur heute. Bestehende Karten behalten die Wochenansicht.
