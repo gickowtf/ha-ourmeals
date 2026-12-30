@@ -43,6 +43,7 @@ class Store:
             week = day(cmd.get("week", today.isoformat()))
             week -= timedelta(days=week.weekday())
             check(1900 <= week.year <= 9998)
+            report = None
             if action != "view":
                 check(cmd.get("revision") == rev, "conflict")
                 if action == "suggest":
@@ -50,12 +51,14 @@ class Store:
                 if action == "import":
                     data = cmd["backup"]
                 else:
-                    edit(data, cmd, today)
+                    report = edit(data, cmd, today)
                 validate(data, today)
-                rev += 1
-                db.execute("UPDATE household SET revision=?, document=? WHERE id=1",
-                           (rev, json.dumps(data, ensure_ascii=False)))
+                if report is None or report["added"]:
+                    rev += 1
+                    db.execute("UPDATE household SET revision=?, document=? WHERE id=1",
+                               (rev, json.dumps(data, ensure_ascii=False)))
             return dict(revision=rev, today=today.isoformat(), week=week.isoformat(),
+                        report=report,
                         people=data["people"], slots=data["slots"], rules=data["rules"],
                         dishes=data["dishes"], stats=stats(data),
                         meals=[m for m in data["meals"]

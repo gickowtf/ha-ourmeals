@@ -1,4 +1,4 @@
-# ourMeals
+# <img src="custom_components/ourmeals/brand/icon.png" width="38" alt=""> ourMeals
 
 A local meal planner for Home Assistant. Plan several dishes for one meal, choose who shares each dish, and record individual ratings from a single family screen.
 
@@ -13,6 +13,24 @@ A local meal planner for Home Assistant. Plan several dishes for one meal, choos
 5. Als Administrator in der Karte unter **Einstellungen** Wochentage, Uhrzeiten, Standardteilnehmer, Bewertungen und Zufallsplanung je Mahlzeit festlegen. Ohne Vorauswahl sind alle dabei. Zum Schluss die Einstellungen speichern.
 
 Alternativ den Inhalt von `ourmeals.zip` in das Verzeichnis `config/custom_components/ourmeals/` entpacken. Die Datei `manifest.json` muss direkt darin liegen. Weiter mit Schritt 2.
+
+### Gerichte verwalten
+
+Über **Gerichte** oben in der Karte kannst du einzelne Namen oder eine ganze Liste einfügen. Pro Zeile steht ein Gericht. Wähle **Hinzufügen**. Beispiel zum Kopieren
+
+```text
+Spaghetti Bolognese
+Kartoffelgratin
+Pfannkuchen
+```
+
+Bis zu 1.000 Namen mit je 100 Zeichen pro Vorgang. Leere Zeilen, doppelte Namen und bereits archivierte Gerichte werden übersprungen. Nur neue Namen kommen hinzu. Die Liste ändert keine Planeinträge oder Bewertungen. Der JSON-Import in den Einstellungen ist weiterhin ausschließlich für die vollständige Wiederherstellung gedacht.
+
+- **Umbenennen** aktualisiert den Namen auch in bisherigen Wochen. Bewertungen und Häufigkeiten bleiben erhalten.
+- **Archivieren** entfernt das Gericht aus der Autovervollständigung und dem Zufallsplan. Bestehende Mahlzeiten und ihre Bewertungen bleiben sichtbar.
+- **Archiv → Wiederherstellen** gibt das Gericht für neue Einträge frei.
+
+Zur Verwaltung sind dieselben Steuerrechte wie für das Planen nötig. Nach einem Update Home Assistant neu starten und das Dashboard neu laden. Die Integration liefert ihr eigenes Logo für Home Assistant ab 2026.3 mit. Die Karte lädt das Logo direkt.
 
 ### Am Familientisch
 
@@ -48,6 +66,10 @@ Die Auswahl wird ausgelost. Die relative Gewichtung ergibt sich aus der quadrier
 Add multiple dishes per meal using **＋ Dish**. Each dish has independent attendees and optional stars. Mark it eaten once and edit ratings later. The family average gives each person's average equal weight. Review suggestions before applying them. Existing entries are preserved.
 
 The household is stored in `ourmeals.sqlite3` in the HA configuration directory and survives removal. Anyone with sensor read access can view the shared plan and ratings. Editing requires control permission. Admins can export personal data or replace all data from a backup. Export before importing. Imports are limited to 5 MB.
+
+### Dish library
+
+Open **Dishes** and paste one name per line. **Add** appends up to 1,000 dishes at once, with up to 100 characters per name. Existing, repeated and archived names are skipped. The planner and ratings are preserved. **Rename** updates all weeks while retaining history. **Archive** hides a dish from autocomplete and automatic planning. Choose **Archive → Restore** to use it again. Managing dishes requires the same control permission as planning.
 
 ### Optional YAML
 

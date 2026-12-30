@@ -56,6 +56,14 @@ async def run(folder):
         await hass.async_block_till_done()
         entity = hass.states.get("sensor.ourmeals")
         assert entity.state == "2" and entity.attributes["meals"][0]["dish"] == "Soup"
+        data = await send(dict(action="add_dishes", revision=2, names=["Pie", "soup"]))
+        assert data["report"]["added"] == 1
+        key = data["dishes"][0]["id"]
+        await send(dict(action="rename_dish", revision=3, id=key, name="Broth"))
+        await hass.async_block_till_done()
+        assert hass.states.get("sensor.ourmeals").attributes["meals"][0]["dish"] == "Broth"
+        data = await send(dict(action="archive_dish", revision=4, id=key, archived=True))
+        assert data["stats"][key]["average"] == 5
         print("WebSocket smoke test passed")
         assert await manager.async_unload(entry.entry_id)
     finally:

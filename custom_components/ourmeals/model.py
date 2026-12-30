@@ -71,8 +71,12 @@ def validate(data, today):
     check(data["version"] == VERSION, "version")
     people, slots, dishes = [index(data[k]) for k in ("people", "slots", "dishes")]
     check(people and slots)
-    for row in [*people.values(), *dishes.values()]:
+    for row in people.values():
         check(set(row) == {"id", "name"})
+    # Legacy dishes have no archive flag and remain active.
+    for dish in dishes.values():
+        check(set(dish) <= {"id", "name", "archived"})
+        check(type(dish.get("archived", False)) is bool)
     for s in slots.values():
         check(set(s) == {"id", "name", "days", "time", "auto", "rate", "people"})
         check(type(s["auto"]) is bool and type(s["rate"]) is bool)
@@ -106,9 +110,36 @@ def validate(data, today):
                                    and 1 <= star <= 5))
 
 
+def add_dishes(data, names):
+    """Append unique names only, without creating any meal occurrences."""
+    check(isinstance(names, list) and 1 <= len(names) <= 1000, "batch")
+    known = {d["name"].casefold(): d for d in data["dishes"]}
+    counts = dict(added=0, duplicate=0, archived=0)
+    for raw in names:
+        name = label(raw)
+        key = name.casefold()
+        if key in known:
+            counts["archived" if known[key].get("archived") else "duplicate"] += 1
+            continue
+        dish = {"id": uid(), "name": name}
+        known[key] = dish
+        data["dishes"].append(dish)
+        counts["added"] += 1
+    return counts
+
+
 def edit(data, cmd, today):
     action = cmd["action"]
-    if action == "settings":
+    if action == "add_dishes":
+        return add_dishes(data, cmd["names"])
+    if action in ("rename_dish", "archive_dish"):
+        dish = index(data["dishes"])[cmd["id"]]
+        if action == "rename_dish":
+            dish["name"] = label(cmd["name"])
+        else:
+            check(type(cmd["archived"]) is bool)
+            dish["archived"] = cmd["archived"]
+    elif action == "settings":
         for key in ("people", "slots", "rules"):
             data[key] = cmd[key]
     elif action == "save":
@@ -121,6 +152,7 @@ def edit(data, cmd, today):
         if not dish:
             dish = {"id": uid(), "name": name}
             data["dishes"].append(dish)
+        check(not dish.get("archived") or (old and old["dish"] == dish["id"]), "archived")
         when = day(cmd["date"])
         slot = index(data["slots"])[cmd["slot"]]
         if not old or (old["date"], old["slot"]) != (cmd["date"], slot["id"]):
@@ -188,7 +220,7 @@ def suggest(data, week, today):
     meals = data["meals"]
     occupied = {(m["date"], m["slot"]) for m in meals}
     dates = {key: [] for key in history}
-    used = set()
+    used = {d["id"] for d in data["dishes"] if d.get("archived")}
     for meal in meals:
         if meal["status"] != "cancelled":
             when = day(meal["date"])

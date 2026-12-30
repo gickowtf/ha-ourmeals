@@ -21,7 +21,11 @@ URL = "/ourmeals-static/ourmeals-card.js"
 
 async def async_setup(hass, config):
     path = str(Path(__file__).parent / "www" / "ourmeals-card.js")
-    await hass.http.async_register_static_paths([StaticPathConfig(URL, path, False)])
+    icon = str(Path(__file__).parent / "brand" / "icon.png")
+    await hass.http.async_register_static_paths([
+        StaticPathConfig(URL, path, False),
+        StaticPathConfig("/ourmeals-static/icon.png", icon, False),
+    ])
     frontend.add_extra_js_url(hass, f"{URL}?v={VERSION}")
     websocket_api.async_register_command(hass, handle_request)
     return True
@@ -57,7 +61,8 @@ async def async_unload_entry(hass, entry):
 async def handle_request(hass, connection, msg):
     cmd = msg["command"]
     action = cmd.get("action")
-    if action not in ("view", "suggest", "settings", "export", "import", "save", "accept"):
+    if action not in ("view", "suggest", "settings", "export", "import", "save", "accept",
+                      "add_dishes", "rename_dish", "archive_dish"):
         connection.send_error(msg["id"], "invalid", "Unknown action")
         return
     entry = hass.data.get(DOMAIN)

@@ -1,3 +1,12 @@
+## ourMeals 0.1.1
+
+- **Gerichte** in der Karte öffnet die durchsuchbare Gerichteverwaltung. Einzelne Namen oder bis zu 1.000 Zeilen auf einmal ergänzen, ohne den Haushalt zu ersetzen.
+- Gerichte lassen sich umbenennen, archivieren und wiederherstellen. Bestehende Bewertungen und Mahlzeiten bleiben erhalten.
+- Neues Messer-und-Gabel-Logo für die Karte und die Integrationsübersicht ab Home Assistant 2026.3.
+- Nach dem Update Home Assistant neu starten und das Dashboard neu laden. Kein erneuter Import erforderlich.
+
+**English** · Search, add, bulk import, rename, archive and restore dishes without replacing household data. New fork and knife icon. Restart Home Assistant and reload the dashboard after updating.
+
 ## ourMeals 0.1.0
 
 - Plan a week with configurable meal times, weekdays and default participants.
