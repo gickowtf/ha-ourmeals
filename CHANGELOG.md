@@ -1,3 +1,12 @@
+## ourMeals 0.3.0
+
+- **Karteneditor → Ansicht** bietet pro Karte eine Woche, heute und morgen oder nur heute. Bestehende Karten behalten die Wochenansicht.
+- Unter **Gerichte → Details → Wöchentliches Ritual** feste Wochentage je Mahlzeit auswählen. Die Termine erscheinen automatisch im Plan und im Sensor.
+- Ein einzelner Termin lässt sich ändern, verschieben oder auslassen. Nur bestätigte Essen fließen in die Statistik ein.
+- Vor dem Update für einen möglichen Rückwechsel eine JSON-Sicherung anlegen. Die Datenübernahme erfolgt automatisch. Danach Home Assistant neu starten und das Dashboard neu laden.
+
+**English** · Choose a weekly or compact day view per card. Set recurring weekly meal slots in dish details and change or skip individual occurrences. Back up for rollback before upgrading. Restart Home Assistant and reload the dashboard.
+
 ## ourMeals 0.2.0
 
 - **Gerichte → Details** bietet Mehrfachkategorien, Zubereitungszeit, Kosten, Rezeptlink, Notizen und passende Mahlzeiten für den Zufallsplan.

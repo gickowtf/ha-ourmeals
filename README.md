@@ -14,6 +14,32 @@ A local meal planner for Home Assistant. Plan several dishes for one meal, choos
 
 Alternativ den Inhalt von `ourmeals.zip` in das Verzeichnis `config/custom_components/ourmeals/` entpacken. Die Datei `manifest.json` muss direkt darin liegen. Weiter mit Schritt 2.
 
+### Ansicht je Dashboard-Karte
+
+Im **Karteneditor → Ansicht** lässt sich der Zeitraum für jede Karte separat einstellen. Alle Karten verwenden denselben Haushalt.
+
+| Ansicht | YAML-Wert für `view` | Anzeige |
+|---|---|---|
+| Eine Woche | `week` | Montag bis Sonntag mit Navigation, Zufallsplanung und optionalen Wochenzielen. Standard für vorhandene Karten. |
+| Heute + Morgen | `today_tomorrow` | Zwei aufeinanderfolgende Tage, auch von Sonntag auf Montag. |
+| Nur heute | `today` | Nur der aktuelle Tag in der Zeitzone von Home Assistant. |
+
+Die Tagesansichten erlauben weiterhin das Eintragen, Ändern und Bewerten. Sie folgen dem lokalen Tageswechsel. Die Wochenansicht folgt dem Wochenwechsel, solange du keine andere Woche ausgewählt hast. Mit **Diese Woche** kehrst du zur automatischen Anzeige zurück.
+
+### Wöchentliche Rituale
+
+Für selbst gebackenes Brot am Sonntagabend ist die Einrichtung in der Karte in wenigen Schritten erledigt.
+
+1. **Gerichte** öffnen und das Brot bei Bedarf einmal hinzufügen.
+2. Beim Gericht **Details → Wöchentliches Ritual** öffnen.
+3. In der Zeile **Abendessen** den Tag **So** auswählen und **Details speichern**.
+
+Mehrere Wochentage und Mahlzeiten sind möglich. Die angezeigten Wochentage entsprechen den Einstellungen der jeweiligen Mahlzeit. Die Termine beginnen ab dem Tag der Einrichtung und verwenden die Standardteilnehmer. Ein Ritual ist auch ohne Zufallsplanung aktiv. Die Wochenziele und der Sensor berücksichtigen es als geplantes Essen. Erst **Als gegessen speichern** zählt das Gericht in der Statistik.
+
+Ein Ritual hat Vorrang vor Zufallsvorschlägen. Das Gericht wird nicht zusätzlich ausgelost. Andere manuell eingetragene Gerichte bleiben am selben Termin erhalten. Ein bereits eingetragenes identisches Gericht erscheint nur einmal.
+
+Über den mit **↻ Ritual** markierten Eintrag kannst du einen einzelnen Termin ändern, verschieben oder mit **Diesmal auslassen** absagen. Die Folgewochen bleiben dabei unverändert. Zum Beenden entferne die Haken in den Gerichtedetails. Automatisch angezeigte Termine ohne eigene Speicherung entfallen dann. Bereits einzeln gespeicherte Termine, Ausnahmen und Bewertungen bleiben erhalten. Im Archiv pausiert die Wiederholung.
+
 ### Gerichte verwalten
 
 Über **Gerichte** oben in der Karte kannst du einzelne Namen oder eine ganze Liste einfügen. Pro Zeile steht ein Gericht. Wähle **Hinzufügen**. Beispiel zum Kopieren
@@ -95,13 +121,22 @@ Admins can edit categories, colors, emoji and weekly rules via **Dishes → Cate
 
 Each category counts once per date and meal slot, across planned and eaten dishes. Cancelled entries are excluded. Rules can be scoped to weekdays and meal slots. Suggestions respect maximums and try to reach minimums. A matching preference triples the selection weight. **Variety** reduces the weight to one quarter for categories already scheduled in selected slots earlier today or the previous day. Manual plans remain unrestricted. The weekly summary and preview show any unmet targets. Turn off **Show weekly goals** in the card editor to hide the summary on the plan.
 
-Version 0.2.0 automatically upgrades older household data and supports imports from 0.1.x. Export a backup before updating if you may want to roll back. New backups use version 2 and cannot be opened in 0.1.x.
+### Card views and weekly rituals
+
+Use **Card editor → View** to select **One week** (`week`, default), **Today + tomorrow** (`today_tomorrow`) or **Today only** (`today`) per card. Day views follow Home Assistant's local date across week and year boundaries. Edit and rate meals directly in either compact view. Use week view for navigation, weekly goals and automatic suggestions.
+
+For a fixed meal such as homemade bread every Sunday evening, open **Dishes → Details → Weekly ritual**, select **Su** in the **Dinner** row and save. Choose any combination of the available weekdays and meal slots. Meals appear from setup day onwards, using the slot's default participants. The planner reserves these slots and excludes recurring dishes from random suggestions. Planned rituals count towards weekly goals. Confirm them as eaten for statistics.
+
+Edit a single occurrence or select **Skip this time** without changing future weeks. Clear the repeat checkboxes to end the series. Only individually saved occurrences, ratings and exceptions are retained after removal. Archiving pauses recurrence.
+
+Version 0.3.0 automatically upgrades household data and imports backups from 0.1.x and 0.2.x. Export a backup with your current version before updating for rollback. New backups use format 3 and cannot be opened by earlier versions.
 
 ### Optional YAML
 
 ```yaml
 type: custom:ourmeals-card
 title: ourMeals
+view: week
 language: de
 entity: sensor.ourmeals
 show_goals: true
