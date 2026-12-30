@@ -1,0 +1,41 @@
+name: ourMeals
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: python -m compileall -q custom_components
+      - run: python -m unittest discover -s tests -v
+      - run: node --check custom_components/ourmeals/www/ourmeals-card.js
+      - run: python -m pip install playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python tests/browser.py
+  release:
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release ourMeals ')
+    needs: verify
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Package and publish matching version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -er .version custom_components/ourmeals/manifest.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(git log -1 --format=%s)" = "Release ourMeals $version"
+          (cd custom_components/ourmeals && zip -rq ../../ourmeals.zip .)
+          gh release create "$version" ourmeals.zip --target "$GITHUB_SHA" --title "ourMeals $version" --notes-file CHANGELOG.md

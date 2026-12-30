@@ -1,0 +1,26 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Haushalt einrichten",
+        "description": "Namen mit Kommas trennen. Mahlzeiten und Mitglieder lassen sich später in der Karte verwalten.",
+        "data": {
+          "people": "Haushaltsmitglieder"
+        }
+      }
+    },
+    "error": {
+      "names": "Bitte eindeutige Namen mit je 1 bis 100 Zeichen angeben."
+    },
+    "abort": {
+      "single_instance_allowed": "Dieser Haushalt ist bereits eingerichtet."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "plan": {
+        "name": "Wochenplan"
+      }
+    }
+  }
+}

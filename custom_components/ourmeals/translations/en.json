@@ -1,0 +1,26 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up household",
+        "description": "Separate names with commas. Manage members and meals later in the card.",
+        "data": {
+          "people": "Household members"
+        }
+      }
+    },
+    "error": {
+      "names": "Enter unique names of 1 to 100 characters."
+    },
+    "abort": {
+      "single_instance_allowed": "This household has already been set up."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "plan": {
+        "name": "Meal plan"
+      }
+    }
+  }
+}
