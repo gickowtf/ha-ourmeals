@@ -1,10 +1,8 @@
 """Onboarding for one household."""
 
-import voluptuous as vol
-
 from homeassistant import config_entries
 
-from .const import DOMAIN
+from .const import DOMAIN, vol
 from .model import Invalid, index, initial
 
 

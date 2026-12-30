@@ -3,8 +3,6 @@
 from pathlib import Path
 import sqlite3
 
-import voluptuous as vol
-
 from homeassistant.auth.permissions.const import POLICY_CONTROL, POLICY_READ
 from homeassistant.components import frontend, websocket_api
 from homeassistant.components.http import StaticPathConfig
@@ -14,7 +12,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, SIGNAL, VERSION
+from .const import DOMAIN, SIGNAL, VERSION, vol
 from .model import Invalid
 from .storage import Store
 
@@ -53,12 +51,15 @@ async def async_unload_entry(hass, entry):
 
 @websocket_api.websocket_command({
     vol.Required("type"): "ourmeals/request",
-    vol.Required("command"): {vol.Required("action"): str, vol.Optional(str): object},
+    vol.Required("command"): dict,
 })
 @websocket_api.async_response
 async def handle_request(hass, connection, msg):
     cmd = msg["command"]
-    action = cmd["action"]
+    action = cmd.get("action")
+    if action not in ("view", "suggest", "settings", "export", "import", "save", "accept"):
+        connection.send_error(msg["id"], "invalid", "Unknown action")
+        return
     entry = hass.data.get(DOMAIN)
     if entry is None:
         connection.send_error(msg["id"], "offline", "ourMeals is not loaded")

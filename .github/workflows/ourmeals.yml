@@ -20,9 +20,20 @@ jobs:
       - run: python -m pip install playwright
       - run: python -m playwright install --with-deps chromium
       - run: python tests/browser.py
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Load ourMeals in a clean Home Assistant
+        run: |
+          docker run --rm --entrypoint python -v "$PWD:/project:ro" \
+            ghcr.io/home-assistant/home-assistant:stable /project/tests/ha_smoke.py
   release:
     if: github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release ourMeals ')
-    needs: verify
+    needs: [verify, integration]
     permissions:
       contents: write
     runs-on: ubuntu-latest
