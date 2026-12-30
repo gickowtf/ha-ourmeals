@@ -5,7 +5,7 @@ import sqlite3
 from contextlib import closing
 from datetime import timedelta
 
-from .model import VERSION, check, day, edit, initial, stats, upgrade, validate
+from .model import VERSION, check, day, edit, initial, occurrences, stats, upgrade, validate
 from .planner import Week
 
 
@@ -49,7 +49,9 @@ class Store:
             action = cmd["action"]
             if action == "export":
                 return data
-            week = day(cmd.get("week", today.isoformat()))
+            view = cmd.get("view", "week")
+            check(view in ("week", "today", "today_tomorrow"))
+            week = day(cmd.get("week", today.isoformat())) if view == "week" else today
             week -= timedelta(days=week.weekday())
             check(1900 <= week.year <= 9998)
             report = None
@@ -68,10 +70,11 @@ class Store:
                     rev += 1
                     db.execute("UPDATE household SET revision=?, document=? WHERE id=1",
                                (rev, json.dumps(data, ensure_ascii=False)))
-            return dict(revision=rev, today=today.isoformat(), week=week.isoformat(),
+            start = week if view == "week" else today
+            length = {"week": 7, "today": 1, "today_tomorrow": 2}[view]
+            return dict(revision=rev, today=today.isoformat(), week=week.isoformat(), view=view,
                         report=report, categories=data["categories"], sources=data["sources"],
                         weekly=data["weekly"], counts=Week(data, week).counts,
                         people=data["people"], slots=data["slots"], rules=data["rules"],
                         dishes=data["dishes"], stats=stats(data),
-                        meals=[m for m in data["meals"]
-                               if 0 <= (day(m["date"]) - week).days < 7])
+                        meals=occurrences(data, start, length))

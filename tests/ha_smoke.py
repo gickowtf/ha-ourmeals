@@ -1,6 +1,7 @@
 """Exercise setup, config flow, storage and unload in a disposable HA container."""
 
 import asyncio
+from datetime import date
 from pathlib import Path
 import shutil
 import tempfile
@@ -73,6 +74,18 @@ async def run(folder):
                                details=dict(categories=[cat], slots=[], auto=True,
                                             minutes=20, cents=450, recipe="", notes="")))
         assert data["counts"] == [1] and data["stats"][key]["average"] == 5
+        data = await send(dict(action="dish_details", revision=7, id=data["dishes"][1]["id"],
+                               details=dict(categories=[], slots=[], auto=False, minutes=None,
+                                            cents=None, recipe="", notes=""),
+                               rituals=[dict(slot=data["slots"][-1]["id"],
+                                             day=date.fromisoformat(data["today"]).isoweekday())]))
+        await hass.async_block_till_done()
+        entity = hass.states.get("sensor.ourmeals")
+        assert entity.attributes["pending"] == 1
+        assert any(m["dish"] == "Pie" for m in entity.attributes["meals"])
+        compact = await send(dict(action="view", view="today"))
+        assert len(compact["meals"]) == 2
+        assert any(m.get("ritual") for m in compact["meals"])
         print("WebSocket smoke test passed")
         assert await manager.async_unload(entry.entry_id)
     finally:

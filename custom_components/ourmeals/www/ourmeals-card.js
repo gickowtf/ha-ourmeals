@@ -57,6 +57,18 @@ textarea{resize:vertical;display:block;width:100%;margin:7px 0;font:inherit;font
 .goals summary{font-weight:500}.goals .goal+.goal{border-top:1px solid var(--line)}
 .tagline{margin:4px 0}.recipe{color:var(--accent);display:inline-block;padding:6px 0}
 .note{white-space:pre-wrap}.library [role=status]:empty{display:none}
+.ritual{display:inline-flex;gap:4px;align-items:center;color:var(--accent);font-weight:500;
+  padding:4px 8px;border-radius:8px;background:var(--wash);font-size:13px}
+.rituals fieldset{margin:0;padding:7px 0 0;border:none}
+.rituals legend{padding:0;font-weight:500}.rituals .flex{gap:4px}
+.rituals label{display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:9px;
+  min-height:44px;padding:4px 7px;cursor:pointer}
+.rituals label:has(:checked){background:var(--wash);border-color:var(--accent)}
+.compact .day{grid-template-columns:1fr;gap:10px;padding-block:12px}
+.compact .day:first-child{border-top:none;padding-top:0}
+.compact .day:last-child{padding-bottom:0}
+.compact .day>strong{display:flex;gap:8px;align-items:baseline}
+.compact .day>strong small{font-weight:400}
 @container(max-width:420px){.catrow{grid-template-columns:52px 1fr 48px}.catrow button{grid-column:1/-1;justify-self:end}}
 .chip{padding:3px 6px;background:var(--wash);border-radius:6px}.suggest{width:100%;text-align:left}
 [hidden]{display:none!important}summary{cursor:pointer;padding:9px 0}details{border-bottom:1px solid var(--line)}
@@ -82,9 +94,17 @@ class OurMeals extends HTMLElement {
   }
   static getConfigElement(){return document.createElement("ourmeals-editor")}
   static getStubConfig(){return {title:"ourMeals"}}
-  getCardSize(){return 10}
+  get mode(){return ["today","today_tomorrow"].includes(this.config?.view)?this.config.view:"week"}
+  getCardSize(){return {week:10,today_tomorrow:6,today:4}[this.mode]}
   setConfig(config){
+    const previous=this.mode;
     this.config=config;
+    if(previous!==this.mode){
+      this.browseWeek=null;
+      this.page="plan";
+      if(this.isConnected && this._hass)this.load();
+      return;
+    }
     if(this.data && this.page==="plan") this.render();
   }
   set hass(hass){
@@ -118,7 +138,7 @@ class OurMeals extends HTMLElement {
   status(s){return {planned:this.t("Geplant","Planned"),eaten:this.t("Gegessen","Eaten"),
     cancelled:this.t("Ausgefallen","Cancelled")}[s]}
   async request(action, args={}){
-    const command={action,revision:this.data?.revision,week:this.data?.week,...args};
+    const command={action,revision:this.data?.revision,view:this.mode,week:this.browseWeek,...args};
     if(!command.week) delete command.week;
     return this._hass.callWS({type:"ourmeals/request",command});
   }
@@ -131,6 +151,7 @@ class OurMeals extends HTMLElement {
       recipe:this.t("Bitte einen vollständigen http- oder https-Link angeben.","Enter a full http or https link."),
       number:this.t("Bitte Minuten und Kosten prüfen.","Check minutes and cost."),
       weekdays:this.t("Wähle mindestens einen Wochentag pro Regel.","Select at least one weekday per rule."),
+      ritual:this.t("Prüfe die festen Termine. Entferne vor einer Änderung der Wochentage betroffene Rituale in den Gerichtedetails.","Check recurring meals. Remove affected rituals in dish details before changing available weekdays."),
       archived:this.t("Gericht ist archiviert. Unter Gerichte → Archiv wiederherstellen.","Dish archived. Restore it under Dishes → Archive."),
       batch:this.t("Bitte 1 bis 1.000 Namen eintragen.","Enter between 1 and 1,000 names."),
       dish_name:this.t("Bitte pro Gericht 1 bis 100 Zeichen eingeben.","Enter 1 to 100 characters per dish."),
@@ -142,13 +163,17 @@ class OurMeals extends HTMLElement {
     this.shadowRoot.querySelector('[role=alert]').textContent=messages[err.code]||this.t("Aktion fehlgeschlagen. Bitte erneut versuchen.","Action failed. Please retry.");
     if(!this.data) this.main.innerHTML=btn("back",this.t("Neu laden","Reload"));
   }
-  async load(week=this.data?.week){
+  async load(){
     if(this.busy || !this._hass) return;
     this.busy=true;
+    const mode=this.mode;
     try{
-      const data=await this.request("view",{week});
-      if(this.page==="plan"){this.data=data;this.render()}
-    }catch(err){this.error(err)}finally{this.busy=false}
+      const data=await this.request("view");
+      if(this.page==="plan"&&mode===this.mode){this.data=data;this.render()}
+    }catch(err){this.error(err)}finally{
+      this.busy=false;
+      if(mode!==this.mode&&this.isConnected&&this.page==="plan")this.load();
+    }
   }
   async commit(action,args,destination="plan"){
     this.busy=true;
@@ -164,20 +189,26 @@ class OurMeals extends HTMLElement {
       detail:this.t("Gericht bearbeiten","Edit dish"),categoryPage:this.t("Kategorien & Regeln","Categories & rules"),
       library:this.t("Gerichte","Dishes"),preview:this.t("Wochenvorschlag","Week suggestions")}[this.page];
     this.main.innerHTML=`<div class="stack"><div class="bar"><div class="flex">
-      <img class="brand" alt="" src="/ourmeals-static/icon.png?v=0.2.0"><h2>${esc(title)}</h2></div>
+      <img class="brand" alt="" src="/ourmeals-static/icon.png?v=0.3.0"><h2>${esc(title)}</h2></div>
       <div class="flex">${this.page==="plan"?btn("library",this.t("Gerichte","Dishes"))+btn("stats",this.t("Statistik","Statistics"))+
         (this.admin?btn("settings",this.t("Einstellungen","Settings")):""):btn("back",this.t("‹ Zurück","‹ Back"))}
       </div></div>${this[this.page]()}</div>`;
   }
   plan(){
     const {today,week,slots,meals,people}=this.data;
-    const end=dateAt(week,6), dates=Array.from({length:7},(_,i)=>dateAt(week,i));
+    const compact=this.mode!=="week";
+    const length=compact?(this.mode==="today"?1:2):7;
+    const end=dateAt(week,6), dates=Array.from({length},(_,i)=>dateAt(compact?today:week,i));
     const days=dates.map((iso,i)=>{
-      const active=slots.filter(s=>s.days.includes(i+1)||meals.some(m=>m.slot===s.id&&m.date===iso))
+      const dow=weekday(iso);
+      const active=slots.filter(s=>s.days.includes(dow)||meals.some(m=>m.slot===s.id&&m.date===iso))
         .sort((a,b)=>a.time.localeCompare(b.time));
-      if(!active.length) return "";
-      return `<div class="day"><strong class="${iso===today?"today":""}">${this.date(iso,true)}
-        ${iso===today?this.t("Heute","Today"):""}</strong><div class="grid">${active.map(s=>{
+      if(!active.length&&!compact) return "";
+      const relative=iso===today?this.t("Heute","Today"):this.t("Morgen","Tomorrow");
+      const heading=compact?`${relative} <small>${this.date(iso,true)}</small>`:
+        this.date(iso,true)+(iso===today?" "+relative:"");
+      return `<div class="day" data-date="${iso}"><strong class="${iso===today?"today":""}">${heading}</strong>
+        <div class="grid">${!active.length?`<small>${this.t("Keine Mahlzeiten eingerichtet","No meal slots configured")}</small>`:""}${active.map(s=>{
         const list=meals.filter(m=>m.date===iso&&m.slot===s.id);
         return `<section class="slot"><div class="bar"><strong>${esc(s.name)}</strong><small>${s.time}</small></div>
           ${list.map(m=>{
@@ -185,13 +216,15 @@ class OurMeals extends HTMLElement {
             const rated=Object.values(m.votes).filter(Boolean);
             const score=rated.length?this.score(rated.reduce((a,b)=>a+b)/rated.length):"";
             return btn("edit",`<strong class="${m.status}">${esc(this.dish(m.dish))}</strong>
+              ${m.ritual?`<span class="ritual">↻ ${this.t("Ritual","Weekly")}</span>`:""}
               ${this.tags(m.dish)}
               <small>${names.length===people.length?this.t("Alle","Everyone"):esc(names.join(", "))}</small>
               <small>${m.status==="eaten"?"✓ ":""}${this.status(m.status)} ${score}</small>`,m.id,"meal");
           }).join("")}
-          ${s.days.includes(i+1)?btn("add","＋ "+this.t("Gericht","Dish"),iso+"|"+s.id,"add"):""}</section>`;
+          ${s.days.includes(dow)?btn("add","＋ "+this.t("Gericht","Dish"),iso+"|"+s.id,"add"):""}</section>`;
       }).join("")}</div></div>`;
     }).join("");
+    if(compact)return `<div class="compact">${days}</div>`;
     return `<div class="bar">${btn("prev","‹ "+this.t("Zurück","Prev"))}<strong>${this.date(week)} – ${this.date(end)} ${end.slice(0,4)}</strong>
       ${btn("next",this.t("Weiter","Next")+" ›")}</div>
       <div class="bar">${btn("today",this.t("Diese Woche","This week"))}
@@ -211,7 +244,9 @@ class OurMeals extends HTMLElement {
   edit(){
     const m=this.draft,s=this.getSlot(m.slot),locked=m.status==="eaten";
     const attrs=locked?"disabled":"";
-    return `<div class="grid"><label>${this.t("Datum","Date")}<input type="date" id="date" value="${m.date}" ${attrs}></label>
+    return `${m.ritual?`<div class="box"><strong>↻ ${this.t("Wöchentliches Ritual","Weekly ritual")}</strong>
+      <p>${this.t("Änderungen und Ausfälle gelten nur für diesen Termin. Die Wiederholung änderst du unter Gerichte → Details.","Changes or cancellations apply only to this date. Edit repeats under Dishes → Details.")}</p></div>`:""}
+      <div class="grid"><label>${this.t("Datum","Date")}<input type="date" id="date" value="${m.date}" ${attrs}></label>
       <label>${this.t("Mahlzeit","Meal")}<select id="slot" ${attrs}>${this.options(m.date,m.slot)}</select></label></div>
       <label>${this.t("Gericht","Dish")}<input id="name" maxlength="100" autocomplete="off" value="${esc(m.name)}" ${attrs}></label>
       <div id="matches" hidden></div>
@@ -223,9 +258,9 @@ class OurMeals extends HTMLElement {
           <div class="stars" data-stars="${p.id}" ${!active||!s.rate||m.date>this.data.today?"hidden":""}>${this.stars(p.id)}</div></div>`;
       }).join("")}</div>
       <small>${this.t("Sterne sind freiwillig. Erneut tippen löscht eine Wertung. Nur gegessene Gerichte zählen.","Stars are optional. Tap again to clear. Only eaten dishes count.")}</small>
-      <div class="flex">${btn("eaten",locked?this.t("Bewertungen speichern","Save ratings"):this.t("Als gegessen speichern","Mark eaten"),"","primary")}
+      <div class="flex">${m.date>this.data.today?"":btn("eaten",locked?this.t("Bewertungen speichern","Save ratings"):this.t("Als gegessen speichern","Mark eaten"),"","primary")}
       ${btn("planned",locked?this.t("Bestätigung zurücknehmen","Undo confirmation"):this.t("Plan speichern","Save plan"),"","soft")}
-      ${m.id&&!locked&&m.status!=="cancelled"?btn("cancelled",this.t("Ausgefallen","Cancel meal")):""}</div>`;
+      ${m.id&&!locked&&m.status!=="cancelled"?btn("cancelled",m.ritual?this.t("Diesmal auslassen","Skip this time"):this.t("Ausgefallen","Cancel meal")):""}</div>`;
   }
   options(date,slot){
     return this.data.slots.filter(s=>s.id===slot||s.days.includes(weekday(date))).map(s=>opt(s.id,s.name,s.id===slot)).join("");
@@ -257,7 +292,7 @@ class OurMeals extends HTMLElement {
     const d=this.dishRow(key),parts=[];
     if(d.minutes)parts.push(d.minutes+" min");
     if(d.cents!=null)parts.push((d.cents/100).toLocaleString(this.de?"de-DE":"en-IE",{style:"currency",currency:"EUR"}));
-    if(d.auto===false)parts.push(this.t("Nur manuell","Manual only"));
+    if(d.auto===false&&!d.rituals?.length)parts.push(this.t("Nur manuell","Manual only"));
     return parts.length?`<small>${parts.join(" · ")}</small><br>`:"";
   }
   byName(name){
@@ -265,6 +300,24 @@ class OurMeals extends HTMLElement {
     if(!d)return "";
     const link=/^https?:\/\//i.test(d.recipe||"")?`<a class="recipe" href="${esc(d.recipe)}" target="_blank" rel="noopener noreferrer">${this.t("Rezept öffnen ↗","Open recipe ↗")}</a>`:"";
     return this.tags(d.id)+this.dishInfo(d.id)+link+(d.notes?`<p class="note">${esc(d.notes)}</p>`:"");
+  }
+  ritualText(d){
+    return this.data.slots.map(slot=>{
+      const days=(d.rituals||[]).filter(r=>r.slot===slot.id).map(r=>this.weekdays[r.day-1]);
+      return days.length?`<span class="ritual">↻ ${days.join(", ")} · ${esc(slot.name)}</span>`:"";
+    }).join("");
+  }
+  ritualForm(d){
+    return `<section class="box stack rituals">
+      <h3>↻ ${this.t("Wöchentliches Ritual","Weekly ritual")}</h3>
+      <small>${this.t("Wähle die festen Termine für dieses Gericht. Sie gelten ab heute und haben Vorrang vor dem Zufallsplan. Ohne Haken gibt es keine Wiederholung.","Select weekly slots starting today. These take priority over suggestions. Leave empty to turn off repeats.")}</small>
+      ${this.data.slots.map(s=>`<fieldset><legend>${esc(s.name)} · ${s.time}</legend><div class="flex">
+        ${this.weekdays.map((name,i)=>s.days.includes(i+1)?`<label>
+          <input class="ritual-day" type="checkbox" data-for-slot="${s.id}" value="${i+1}"
+            ${checked(d.rituals?.some(r=>r.slot===s.id&&r.day===i+1))}>${name}</label>`:"").join("")}
+        </div></fieldset>`).join("")}
+      ${d.archived?`<small>${this.t("Im Archiv pausieren Rituale.","Rituals pause while archived.")}</small>`:""}
+    </section>`;
   }
   detail(){
     const d=this.dishRow(this.detailId);
@@ -276,7 +329,8 @@ class OurMeals extends HTMLElement {
         <input id="cost" type="text" inputmode="decimal" value="${d.cents==null?"":(d.cents/100).toFixed(2).replace(".",this.de?",":".")}"></label></div>
       <label>${this.t("Rezeptlink","Recipe URL")}<input type="url" id="recipe" maxlength="2048" placeholder="https://" value="${esc(d.recipe)}"></label>
       <label>${this.t("Notizen","Notes")}<textarea id="notes" rows="3" maxlength="2000">${esc(d.notes)}</textarea></label>
-      <section class="box">
+      ${this.ritualForm(d)}
+      <section class="box" id="random-options" ${d.rituals?.length?"hidden":""}>
         <label class="check"><input id="auto" type="checkbox" ${checked(d.auto!==false)}>${this.t("Für Zufallsplan freigeben","Include in suggestions")}</label>
         <small>${this.t("Geeignete Mahlzeiten · leer bedeutet alle. Manuell ist jedes Gericht möglich.","Suitable slots · empty means all. Manual plans remain unrestricted.")}</small>
         ${this.slotOptions("dish-slot",d.slots||[])}
@@ -292,7 +346,8 @@ class OurMeals extends HTMLElement {
       notes:this.find("#notes").value,recipe,auto:this.find("#auto").checked,
       categories:this.all(".dish-tag:checked").map(e=>e.value),slots:this.all(".dish-slot:checked").map(e=>e.value)};
     this.notice=this.t("Gespeichert","Saved")+" · "+this.dish(this.detailId);
-    return this.commit("dish_details",{id:this.detailId,details},"library");
+    const rituals=this.all(".ritual-day:checked").map(e=>({slot:e.dataset.forSlot,day:+e.value}));
+    return this.commit("dish_details",{id:this.detailId,details,rituals},"library");
   }
   get weekdays(){return this.de?["Mo","Di","Mi","Do","Fr","Sa","So"]:["Mo","Tu","We","Th","Fr","Sa","Su"]}
   reasons(p){
@@ -426,7 +481,7 @@ class OurMeals extends HTMLElement {
         <div class="flex">${btn("dish-save",this.t("Speichern","Save"),d.id,"primary")}
         ${btn("dish-cancel",this.t("Abbrechen","Cancel"))}</div></div>`;
       return `<div class="bar line"><div><strong>${esc(d.name)}</strong>
-        ${this.tags(d.id)}${this.dishInfo(d.id)}
+        ${this.ritualText(d)}${this.tags(d.id)}${this.dishInfo(d.id)}
         <small>${stat.count?stat.count+"× · "+this.score(stat.average):this.t("Noch nicht gegessen","Not eaten yet")}</small></div>
         <div class="flex">${btn("dish-details","Details",d.id,"soft")}${btn("dish-rename",this.t("Umbenennen","Rename"),d.id)}
         ${btn("dish-toggle",this.archived?this.t("Wiederherstellen","Restore"):this.t("Archivieren","Archive"),d.id)}</div></div>`;
@@ -493,6 +548,10 @@ class OurMeals extends HTMLElement {
   }
   input(el){
     const d=el.dataset;
+    if(el.classList.contains("ritual-day")){
+      this.find("#random-options").hidden=!!this.find(".ritual-day:checked");
+      return;
+    }
     if(el.classList.contains("pick")){
       const selected=this.all(".pick:checked").map(node=>this.picks[+node.value]);
       this.find("#preview-goals").innerHTML=this.goals(selected);
@@ -600,8 +659,10 @@ class OurMeals extends HTMLElement {
     if(a.startsWith("cat-")||a==="save-categories")return this.categoryAction(a,k);
     if(a==="back"&&["categoryPage","detail"].includes(this.page)){this.page="library";this.render();return}
     if(a==="back"){this.page="plan";return this.load()}
-    if(a==="today") return this.load(null);
-    if(a==="prev"||a==="next") return this.load(dateAt(this.data.week,a==="prev"?-7:7));
+    if(["today","prev","next"].includes(a)){
+      this.browseWeek=a==="today"?null:dateAt(this.data.week,a==="prev"?-7:7);
+      return this.load();
+    }
     if(a==="add"){
       const [date,slot]=k.split("|"), ids=this.getSlot(slot).people;
       const people=ids.length?ids:this.data.people.map(p=>p.id);
@@ -609,7 +670,7 @@ class OurMeals extends HTMLElement {
       this.page="edit";
     }else if(a==="edit"){
       const m=this.data.meals.find(x=>x.id===k);
-      this.draft={...m,name:this.dish(m.dish),votes:{...m.votes}};
+      this.draft={...m,original_date:m.date,name:this.dish(m.dish),votes:{...m.votes}};
       this.page="edit";
     }else if(a==="pick"){
       this.find("#dish-info").innerHTML=this.byName(this.dish(k));
@@ -624,7 +685,7 @@ class OurMeals extends HTMLElement {
       if(a!=="eaten"&&Object.values(m.votes).some(Boolean)&&
          !confirm(this.t("Ohne Sterne speichern? Die Bewertungen dieses Eintrags werden entfernt.","Save without stars? This removes ratings for this meal.")))return;
       const votes=a==="eaten"?m.votes:Object.fromEntries(Object.keys(m.votes).map(p=>[p,null]));
-      return this.commit("save",{id:m.id,date:this.find("#date").value,slot:this.find("#slot").value,
+      return this.commit("save",{id:m.id,original_date:m.original_date,date:this.find("#date").value,slot:this.find("#slot").value,
         name:this.find("#name").value,status:a,votes});
     }else if(a==="stats"){this.page="stats"}
     else if(a==="suggest"){
@@ -685,10 +746,14 @@ class Editor extends HTMLElement {
     const de=this.lang?.startsWith("de");
     this.shadowRoot.innerHTML=`<style>${css}</style><div class="stack">
     <label>${de?"Titel":"Title"}<input name="title" value="${esc(c.title||"ourMeals")}"></label>
+    <label>${de?"Ansicht":"View"}<select name="view">
+    ${opt("week",de?"Eine Woche":"One week",!c.view||c.view==="week")}
+    ${opt("today_tomorrow",de?"Heute + Morgen":"Today + tomorrow",c.view==="today_tomorrow")}
+    ${opt("today",de?"Nur heute":"Today only",c.view==="today")}</select></label>
     <label>${de?"Sprache":"Language"}<select name="language">
     ${opt("","Home Assistant",!c.language)}${opt("de","Deutsch",c.language==="de")}${opt("en","English",c.language==="en")}</select></label>
     <label>${de?"Sensor für Aktualisierungen":"Update sensor"}<input name="entity" value="${esc(c.entity||"sensor.ourmeals")}"></label>
-    <label class="check"><input type="checkbox" name="show_goals" ${checked(c.show_goals!==false)}>${de?"Wochenziele anzeigen":"Show weekly goals"}</label></div>`;
+    <label class="check"><input type="checkbox" name="show_goals" ${checked(c.show_goals!==false)}>${de?"Wochenziele in der Wochenansicht anzeigen":"Show goals in week view"}</label></div>`;
   }
 }
 customElements.define("ourmeals-editor",Editor);

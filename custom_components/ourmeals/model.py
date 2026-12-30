@@ -1,13 +1,13 @@
 """Household rules and deterministic validation, independent of Home Assistant."""
 
-from datetime import date, time
+from datetime import date, time, timedelta
 import re
 from statistics import mean
 from unicodedata import normalize
 from urllib.parse import urlsplit
-from uuid import uuid4
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
-VERSION = 2
+VERSION = 3
 DEFAULTS = {"taste": 60, "variety": 40, "pause": 7}
 DETAILS = {"categories", "slots", "auto", "minutes", "cents", "recipe", "notes"}
 
@@ -33,9 +33,10 @@ def label(value):
 
 
 def upgrade(data, german):
-    """Upgrade a v1 backup or database in memory without touching household IDs."""
-    check(data["version"] in (1, VERSION), "version")
-    if data["version"] == VERSION:
+    """Keep earlier household IDs. Dishes without rituals need no extra fields."""
+    check(data["version"] in (1, 2, VERSION), "version")
+    if data["version"] != 1:
+        data["version"] = VERSION
         return data
     labels = [
         ("Gesund", "Healthy", "🥗", "#398450"),
@@ -96,7 +97,16 @@ def references(values, allowed):
 
 
 def validate_details(dish, categories, slots):
-    check(set(dish) <= {"id", "name", "archived"} | DETAILS)
+    check(set(dish) <= {"id", "name", "archived", "rituals"} | DETAILS)
+    seen = set()
+    check(isinstance(dish.get("rituals", []), list), "ritual")
+    for r in dish.get("rituals", []):
+        check(set(r) == {"slot", "day", "since"}, "ritual")
+        key = (r["slot"], r["day"])
+        check(key not in seen and r["slot"] in slots and type(r["day"]) is int
+              and r["day"] in slots[r["slot"]]["days"], "ritual")
+        day(r["since"])
+        seen.add(key)
     for key in ("auto", "archived"):
         check(type(dish.get(key, False)) is bool)
     references(dish.get("categories", []), categories)
@@ -189,6 +199,38 @@ def add_dishes(data, names):
     return counts
 
 
+def occurrences(data, start, length):
+    """Project weekly plans without writing on reads or duplicating exceptions."""
+    end = start + timedelta(days=length)
+    result = []
+    saved = set()
+    existing = set()
+    for meal in data["meals"]:
+        # A moved or substituted occurrence still suppresses its original date.
+        saved.add(meal["id"])
+        if start <= day(meal["date"]) < end:
+            result.append(meal)
+            existing.add((meal["date"], meal["slot"], meal["dish"]))
+    slots = {s["id"]: s for s in data["slots"]}
+    people = [p["id"] for p in data["people"]]
+    for dish in data["dishes"]:
+        if dish.get("archived"):
+            continue
+        for rule in dish.get("rituals", []):
+            slot = slots[rule["slot"]]
+            first = (rule["day"] - start.isoweekday()) % 7
+            for offset in range(first, length, 7):
+                iso = (start + timedelta(days=offset)).isoformat()
+                if iso < rule["since"] or (iso, slot["id"], dish["id"]) in existing:
+                    continue
+                key = uuid5(NAMESPACE_URL, f"ourmeals/{dish['id']}/{slot['id']}/{iso}").hex
+                if key not in saved:
+                    result.append(dict(id=key, date=iso, slot=slot["id"], dish=dish["id"],
+                                       votes=dict.fromkeys(slot["people"] or people),
+                                       status="planned", ritual=True))
+    return result
+
+
 def edit(data, cmd, today):
     action = cmd["action"]
     if action == "add_dishes":
@@ -197,6 +239,14 @@ def edit(data, cmd, today):
         dish = index(data["dishes"])[cmd["id"]]
         check(set(cmd["details"]) == DETAILS)
         dish.update(cmd["details"])
+        if "rituals" in cmd:
+            check(isinstance(cmd["rituals"], list), "ritual")
+            starts = {(r["slot"], r["day"]): r["since"] for r in dish.get("rituals", [])}
+            dish["rituals"] = [
+                dict(slot=r["slot"], day=r["day"],
+                     since=starts.get((r["slot"], r["day"]), today.isoformat()))
+                for r in cmd["rituals"]
+            ]
     elif action == "categories":
         keep = index(cmd["categories"])
         for dish in data["dishes"]:
@@ -217,6 +267,13 @@ def edit(data, cmd, today):
     elif action == "save":
         saved = index(data["meals"], False)
         old = saved.get(cmd.get("id"))
+        if old is None and cmd.get("id"):
+            original = day(cmd.get("original_date", cmd["date"]))
+            generated = next((m for m in occurrences(data, original, 1)
+                              if m.get("ritual") and m["id"] == cmd["id"]), None)
+            check(generated is not None, "conflict")
+            old = {k: v for k, v in generated.items() if k != "ritual"}
+            data["meals"].append(old)
         check(old is not None or not cmd.get("id"))
         name = label(cmd["name"])
         dish = next((d for d in data["dishes"]
@@ -227,6 +284,10 @@ def edit(data, cmd, today):
         check(not dish.get("archived") or (old and old["dish"] == dish["id"]), "archived")
         when = day(cmd["date"])
         slot = index(data["slots"])[cmd["slot"]]
+        if cmd["status"] != "cancelled":
+            check(not any(m.get("ritual") and m["slot"] == slot["id"]
+                          and m["dish"] == dish["id"] for m in occurrences(data, when, 1)),
+                  "duplicate")
         if not old or (old["date"], old["slot"]) != (cmd["date"], slot["id"]):
             check(when.isoweekday() in slot["days"])
         if old and old["status"] == "eaten":

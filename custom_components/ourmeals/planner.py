@@ -5,7 +5,7 @@ from datetime import timedelta
 from random import choices
 from statistics import mean
 
-from .model import check, day, edit, index, stats
+from .model import check, day, edit, index, occurrences, stats
 
 
 def applies(rule, when, slot_id):
@@ -27,7 +27,10 @@ class Week:
         self.used = set()
         self.occupied = set()
         grouped = defaultdict(set)
-        for m in data["meals"]:
+        # Include the preceding Sunday for the variety rule, even at New Year.
+        rituals = (m for m in occurrences(data, monday - timedelta(days=1), 8)
+                   if m.get("ritual"))
+        for m in [*data["meals"], *rituals]:
             when = day(m["date"])
             slot = m["slot"]
             self.occupied.add((when, slot))
@@ -58,7 +61,8 @@ class Week:
 
     def candidate(self, key, when, slot_id):
         dish = self.dishes[key]
-        if (key in self.used or dish.get("archived") or not dish.get("auto", True)
+        if (key in self.used or dish.get("archived") or dish.get("rituals")
+                or not dish.get("auto", True)
                 or (dish.get("slots") and slot_id not in dish["slots"])):
             return None
         gap = min((abs((when - d).days) for d in self.dates.get(key, ())), default=999)

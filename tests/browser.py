@@ -1,5 +1,6 @@
 """Exercise the actual card against a temporary store and a simulated HA transport."""
 
+from datetime import timedelta
 from pathlib import Path
 from shutil import which
 from tempfile import TemporaryDirectory
@@ -11,7 +12,8 @@ from test_store import COMP, Store, TODAY
 def smoke(page, db):
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
-    page.expose_function("callStore", lambda msg: db.request(msg["command"], TODAY))
+    today = TODAY
+    page.expose_function("callStore", lambda msg: db.request(msg["command"], today))
     page.set_content('<html lang="de"><body style="font:15px sans-serif"></body></html>')
     page.add_script_tag(path=str(COMP / "www" / "ourmeals-card.js"))
     page.evaluate("""() => {
@@ -129,6 +131,46 @@ def smoke(page, db):
     for width in [340, 900]:
         page.set_viewport_size({"width": width, "height": 800})
         assert page.evaluate("document.body.scrollWidth <= window.innerWidth")
+    act("library").click()
+    page.locator("#dish-names").fill("Brot")
+    act("dish-add").click()
+    page.get_by_text("1 hinzugefügt", exact=False).wait_for()
+    page.locator("#dish-search").fill("Brot")
+    act("dish-details").click()
+    sunday = page.locator(".rituals fieldset").filter(has_text="Abendessen")
+    sunday.locator('[value="7"]').check()
+    assert page.locator("#random-options").is_hidden()
+    act("save-details").click()
+    page.locator("#dish-list .ritual").wait_for()
+    act("back").click()
+    page.locator('[data-date="2026-03-08"] .meal .ritual').wait_for()
+    today = TODAY + timedelta(days=4)
+    page.evaluate("""() => {
+        const card = document.querySelector("ourmeals-card");
+        const editor = card.constructor.getConfigElement();
+        editor.hass = {language:"de"};
+        editor.setConfig({title:"Weekly plan"});
+        editor.addEventListener("config-changed", e=>card.setConfig(e.detail.config));
+        document.body.append(editor);
+    }""")
+    select = page.locator('select[name="view"]')
+    select.select_option("today_tomorrow")
+    page.locator('.compact [data-date="2026-03-09"]').wait_for()
+    assert page.locator(".day").count() == 2
+    assert page.locator(".day").last.get_by_text("Kindergarten").count() == 1
+    assert page.locator(".day").first.get_by_text("Mittagessen").count() == 1
+    assert act("next").count() == 0
+    page.locator(".meal").filter(has_text="Brot").click()
+    act("cancelled").click()
+    page.locator(".cancelled").wait_for()
+    select.select_option("today")
+    page.locator('[data-date="2026-03-09"]').wait_for(state="detached")
+    assert page.locator(".day").count() == 1
+    assert page.locator(".cancelled").inner_text() == "Brot"
+    select.select_option("week")
+    act("next").click()
+    page.locator('[data-date="2026-03-15"] .meal .ritual').wait_for()
+    assert page.locator(".day").count() == 7
     assert not errors, errors
 
 

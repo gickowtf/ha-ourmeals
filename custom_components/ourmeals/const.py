@@ -1,7 +1,7 @@
 """ourMeals constants."""
 
 DOMAIN = "ourmeals"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 SIGNAL = "ourmeals_changed"
 
 # HA releases use either probatio or its predecessor voluptuous.
