@@ -67,11 +67,32 @@ textarea{resize:vertical;display:block;width:100%;margin:7px 0;font:inherit;font
 .note{white-space:pre-wrap}.library [role=status]:empty{display:none}
 .ritual{display:inline-flex;gap:4px;align-items:center;color:var(--accent);font-weight:500;
   padding:4px 8px;border-radius:8px;background:var(--wash);font-size:13px}
-.rituals fieldset{margin:0;padding:7px 0 0;border:none}
-.rituals legend{padding:0;font-weight:500}.rituals .flex{gap:4px}
-.rituals label{display:flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:9px;
-  min-height:44px;padding:4px 7px;cursor:pointer}
-.rituals label:has(:checked){background:var(--wash);border-color:var(--accent)}
+.sheet{overflow:auto;max-height:58vh;isolation:isolate;border-radius:12px;border:1px solid var(--line);
+  --paper:var(--card-background-color,var(--ha-card-background,#fff))}
+.sheet table{width:100%;border-spacing:0;font-variant-numeric:tabular-nums}
+.sheet th,.sheet td{background:var(--paper);padding:3px;text-align:center;border-bottom:1px solid var(--line)}
+.sheet th{font-weight:500;position:sticky;z-index:1}
+.sheet thead th{top:0;background:color-mix(in srgb,var(--accent) 10%,var(--paper))}
+.sheet tr>th:first-child{left:0;min-width:clamp(112px,38cqw,208px);max-width:208px;
+  border-inline-end:1px solid var(--line);text-align:left;padding-inline:7px}
+.sheet thead th:first-child{z-index:2}
+.sheet th button{color:inherit;min-width:44px;padding:4px;line-height:1.2}
+.sheet thead button{font-size:13px;min-width:58px}
+.sheet .emoji{display:block;font-size:18px;border-bottom:2px solid var(--tag);padding:2px}
+.sheet .mark{display:flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;cursor:pointer}
+.sheet .namecell{display:flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;font-weight:500}
+.sheet .namecell input{flex:none}
+.sheet td:has(:checked),.sheet tr:has(.row-select:checked) th{background:color-mix(in srgb,var(--accent) 9%,var(--paper))}
+.sheet td input:not([type=checkbox]){min-width:92px;margin:0}
+.sheet td input.wide,.sheet td textarea{min-width:205px;margin:0}
+.sheet tbody tr:last-child>*{border-bottom:0}
+.sheet input:disabled{opacity:.5}
+.sheet .score{white-space:nowrap;padding:8px}
+.library .tools select{flex:1 1 124px;width:auto;margin:0}
+.library .tools button{padding-inline:7px}
+.library .bulk{background:var(--wash);padding:6px;border-radius:10px}
+.library .bulk select{width:auto;flex:1 1 120px}
+.library .save-note{font-size:13px;color:var(--sub)}
 .compact .day{grid-template-columns:1fr;gap:6px;padding-block:8px}
 .compact .day:first-child{border-top:none;padding-top:0}
 .compact .day:last-child{padding-bottom:0}
@@ -93,9 +114,17 @@ class OurMeals extends HTMLElement {
     this.main.addEventListener("click", e=>{
       const b=e.target.closest("button");
       if(b && !this.busy) this.act(b.dataset.act,b.dataset.key).then(()=>{
-        if(["add","edit","stats","settings","suggest","back","eaten","planned","cancelled","accept","apply","library","dish-details","category-page","save-details","save-categories"].includes(b.dataset.act)
+        if(["add","edit","stats","settings","suggest","back","eaten","planned","cancelled","accept","apply","library","category-page","save-categories"].includes(b.dataset.act)
           && this.getBoundingClientRect().top<0) this.scrollIntoView({block:"start"});
       }).catch(err=>this.error(err));
+    });
+    this.main.addEventListener("change",e=>{
+      const el=e.target;
+      if(el.dataset.field)this.saveCell(el);
+      if(el.id==="sheet-mode"||el.id==="ritual-slot")this.changeSheet(el);
+    });
+    this.main.addEventListener("keydown",e=>{
+      if(e.key==="Enter"&&e.target.matches("input[data-field]"))e.target.blur();
     });
     this.main.addEventListener("input", e=>this.input(e.target));
     this.page="plan";
@@ -161,7 +190,7 @@ class OurMeals extends HTMLElement {
       recipe:this.t("Bitte einen vollständigen http- oder https-Link angeben.","Enter a full http or https link."),
       number:this.t("Bitte Minuten und Kosten prüfen.","Check minutes and cost."),
       weekdays:this.t("Wähle mindestens einen Wochentag pro Regel.","Select at least one weekday per rule."),
-      ritual:this.t("Prüfe die festen Termine. Entferne vor einer Änderung der Wochentage betroffene Rituale in den Gerichtedetails.","Check recurring meals. Remove affected rituals in dish details before changing available weekdays."),
+      ritual:this.t("Prüfe die festen Termine. Entferne vor einer Änderung der Wochentage betroffene Rituale unter Gerichte → Rituale.","Check recurring meals. Remove affected rituals under Dishes → Rituals before changing available weekdays."),
       archived:this.t("Gericht ist archiviert. Unter Gerichte → Archiv wiederherstellen.","Dish archived. Restore it under Dishes → Archive."),
       batch:this.t("Bitte 1 bis 1.000 Namen eintragen.","Enter between 1 and 1,000 names."),
       dish_name:this.t("Bitte pro Gericht 1 bis 100 Zeichen eingeben.","Enter 1 to 100 characters per dish."),
@@ -196,10 +225,10 @@ class OurMeals extends HTMLElement {
     this.shadowRoot.querySelector('[role=alert]').textContent="";
     const title={plan:this.config?.title||"ourMeals",edit:this.t("Mahlzeit","Meal"),
       settings:this.t("Einstellungen","Settings"),stats:this.t("Statistik","Statistics"),
-      detail:this.t("Gericht bearbeiten","Edit dish"),categoryPage:this.t("Kategorien & Regeln","Categories & rules"),
+      categoryPage:this.t("Kategorien & Regeln","Categories & rules"),
       library:this.t("Gerichte","Dishes"),suggestionsPage:this.t("Vorschläge","Suggestions")+" · "+this.views[this.mode]}[this.page];
     this.main.innerHTML=`<div class="stack"><div class="bar"><div class="flex">
-      <img class="brand" alt="" src="/ourmeals-static/icon.png?v=0.4.1"><h2>${esc(title)}</h2></div>
+      <img class="brand" alt="" src="/ourmeals-static/icon.png?v=0.5.0"><h2>${esc(title)}</h2></div>
       <div class="flex">${this.page==="plan"?btn("library",this.t("Gerichte","Dishes"))+btn("stats",this.t("Statistik","Statistics"))+
         (this.admin?btn("settings",this.t("Einstellungen","Settings")):""):btn("back",this.t("‹ Zurück","‹ Back"))}
       </div></div>${this[this.page]()}</div>`;
@@ -324,54 +353,6 @@ class OurMeals extends HTMLElement {
     const link=/^https?:\/\//i.test(d.recipe||"")?`<a class="recipe" href="${esc(d.recipe)}" target="_blank" rel="noopener noreferrer">${this.t("Rezept öffnen ↗","Open recipe ↗")}</a>`:"";
     return this.tags(d.id)+this.dishInfo(d.id)+link+(d.notes?`<p class="note">${esc(d.notes)}</p>`:"");
   }
-  ritualText(d){
-    return this.data.slots.map(slot=>{
-      const days=(d.rituals||[]).filter(r=>r.slot===slot.id).map(r=>this.weekdays[r.day-1]);
-      return days.length?`<span class="ritual">↻ ${days.join(", ")} · ${esc(slot.name)}</span>`:"";
-    }).join("");
-  }
-  ritualForm(d){
-    return `<section class="box stack rituals">
-      <h3>↻ ${this.t("Wöchentliches Ritual","Weekly ritual")}</h3>
-      <small>${this.t("Wähle die festen Termine für dieses Gericht. Sie gelten ab heute und haben Vorrang vor dem Zufallsplan. Ohne Haken gibt es keine Wiederholung.","Select weekly slots starting today. These take priority over suggestions. Leave empty to turn off repeats.")}</small>
-      ${this.data.slots.map(s=>`<fieldset><legend>${esc(s.name)} · ${s.time}</legend><div class="flex">
-        ${this.weekdays.map((name,i)=>s.days.includes(i+1)?`<label>
-          <input class="ritual-day" type="checkbox" data-for-slot="${s.id}" value="${i+1}"
-            ${checked(d.rituals?.some(r=>r.slot===s.id&&r.day===i+1))}>${name}</label>`:"").join("")}
-        </div></fieldset>`).join("")}
-      ${d.archived?`<small>${this.t("Im Archiv pausieren Rituale.","Rituals pause while archived.")}</small>`:""}
-    </section>`;
-  }
-  detail(){
-    const d=this.dishRow(this.detailId);
-    return `<h3>${esc(d.name)}</h3>
-      <div><strong>${this.t("Kategorien","Categories")}</strong>${this.tagOptions("dish-tag",d.categories||[])}</div>
-      <div class="grid"><label>${this.t("Zubereitung (Minuten)","Preparation (minutes)")}
-        <input type="number" id="minutes" min="1" max="10080" step="1" value="${d.minutes??""}"></label>
-      <label>${this.t("Kosten pro Gericht (€)","Cost per dish (€)")}
-        <input id="cost" type="text" inputmode="decimal" value="${d.cents==null?"":(d.cents/100).toFixed(2).replace(".",this.de?",":".")}"></label></div>
-      <label>${this.t("Rezeptlink","Recipe URL")}<input type="url" id="recipe" maxlength="2048" placeholder="https://" value="${esc(d.recipe)}"></label>
-      <label>${this.t("Notizen","Notes")}<textarea id="notes" rows="3" maxlength="2000">${esc(d.notes)}</textarea></label>
-      ${this.ritualForm(d)}
-      <section class="box" id="random-options" ${d.rituals?.length?"hidden":""}>
-        <label class="check"><input id="auto" type="checkbox" ${checked(d.auto!==false)}>${this.t("Für Zufallsplan freigeben","Include in suggestions")}</label>
-        <small>${this.t("Geeignete Mahlzeiten · leer bedeutet alle. Manuell ist jedes Gericht möglich.","Suitable slots · empty means all. Manual plans remain unrestricted.")}</small>
-        ${this.slotOptions("dish-slot",d.slots||[])}
-      </section>${btn("save-details",this.t("Details speichern","Save details"),"","primary")}`;
-  }
-  async saveDetails(){
-    const cost=this.find("#cost").value.trim().replace(",",".");
-    const minutes=this.find("#minutes");
-    if(!minutes.validity.valid||(cost&&!/^\d{1,5}(\.\d{1,2})?$/.test(cost)))throw {code:"number"};
-    const recipe=this.find("#recipe").value.trim();
-    if(recipe&&(!/^https?:\/\//i.test(recipe)||!this.find("#recipe").validity.valid))throw {code:"recipe"};
-    const details={minutes:minutes.value?minutes.valueAsNumber:null,cents:cost?Math.round(Number(cost)*100):null,
-      notes:this.find("#notes").value,recipe,auto:this.find("#auto").checked,
-      categories:this.all(".dish-tag:checked").map(e=>e.value),slots:this.all(".dish-slot:checked").map(e=>e.value)};
-    this.notice=this.t("Gespeichert","Saved")+" · "+this.dish(this.detailId);
-    const rituals=this.all(".ritual-day:checked").map(e=>({slot:e.dataset.forSlot,day:+e.value}));
-    return this.commit("dish_details",{id:this.detailId,details,rituals},"library");
-  }
   get weekdays(){return this.de?["Mo","Di","Mi","Do","Fr","Sa","So"]:["Mo","Tu","We","Th","Fr","Sa","Su"]}
   reasons(p){
     const names=ids=>ids.map(k=>esc(this.category(k).name)).join(", ");
@@ -462,7 +443,7 @@ class OurMeals extends HTMLElement {
       if(weekly.some(r=>!r.days.length))throw {code:"weekdays"};
       for(const r of weekly)if(r.kind==="prefer")r.target=0;
       if(categories.some(c=>!c.name)||weekly.some(r=>!Number.isInteger(r.target)||r.target<0||r.target>999))throw {code:"invalid"};
-      this.filter.clear();
+      this.filter.clear();this.selected.clear();
       this.notice=this.t("Kategorien und Regeln gespeichert","Categories and rules saved");
       return this.commit("categories",this.cats,"library");
     }
@@ -472,22 +453,24 @@ class OurMeals extends HTMLElement {
   }
   library(){
     return `<section class="library stack">
-      ${this.admin?btn("category-page",this.t("Kategorien & Regeln","Categories & rules"),"","soft"):""}
-      <div class="box">
-        <label><strong>${this.t("Gerichte hinzufügen","Add dishes")}</strong>
+      <div class="flex tools"><select id="sheet-mode" aria-label="${this.t("Tabelle","Table")}">
+        ${Object.entries(this.sheetNames).map(([v,label])=>opt(v,label,v===this.sheet)).join("")}</select>
+      ${this.admin?btn("category-page",this.t("Kategorien & Regeln","Categories & rules"),"","soft"):""}</div>
+      <details class="batch" ${this.batch?"open":""}><summary>＋ ${this.t("Gerichte hinzufügen","Add dishes")}</summary>
+        <label>
           <small>${this.t("Ein Gericht pro Zeile. Bestehende Namen werden übersprungen.","One dish per line. Existing names are skipped.")}</small>
           <textarea id="dish-names" rows="3" placeholder="${this.t("Spaghetti Bolognese&#10;Kartoffelgratin","Spaghetti Bolognese&#10;Potato gratin")}">${esc(this.batch)}</textarea>
         </label>
         <div class="bar"><small id="batch-count">${this.batchCount()}</small>
           ${btn("dish-add",this.t("Hinzufügen","Add"),"","primary")}</div>
-      </div>
-      <div role="status" aria-live="polite">${esc(this.notice)}</div>
+      </details>
       <div class="flex filters"><input type="search" id="dish-search" aria-label="${this.t("Suchen","Search")}"
         placeholder="${this.t("Gericht suchen","Find dish")}" value="${esc(this.query)}">
         ${this.tab(false)}${this.tab(true)}</div>
       ${this.data.categories.length?`<details ${this.filter.size?"open":""}><summary>${this.t("Nach Kategorien filtern","Filter by categories")}</summary>
       <small>${this.t("Alle ausgewählten Kategorien müssen passen.","Match all selected categories.")}</small>
       ${this.tagOptions("filter-tag",[...this.filter])}</details>`:""}
+      <div class="save-note" role="status" aria-live="polite">${esc(this.notice)}</div>
       <div id="dish-list">${this.dishList()}</div>
     </section>`;
   }
@@ -500,35 +483,156 @@ class OurMeals extends HTMLElement {
   }
   batchNames(){return this.batch.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)}
   batchCount(){return this.batchNames().length+" "+this.t("eingetragen","entered")}
+  get sheetNames(){
+    return {categories:this.t("Kategorien","Categories"),slots:this.t("Mahlzeiten","Meals"),
+      rituals:this.t("Rituale","Rituals"),properties:this.t("Eigenschaften","Properties"),ratings:this.t("Bewertungen","Ratings")};
+  }
+  columns(){
+    const t=this.t.bind(this),{stats,people,categories,slots}=this.data;
+    const field=(key,label)=>({key,label,read:d=>d[key]});
+    switch(this.sheet){
+      case "categories":return categories.map(c=>({key:c.id,label:c.name,icon:c.icon||"🏷️",color:c.color,
+        read:d=>!!d.categories?.includes(c.id)}));
+      case "slots":return [{key:"auto",label:t("Zufall","Random"),read:d=>!d.rituals?.length&&d.auto!==false},
+        ...slots.map(s=>({key:s.id,label:s.name,read:d=>!!d.slots?.includes(s.id)}))];
+      case "rituals":return this.weekdays.map((label,i)=>({key:String(i+1),label,
+        disabled:!this.getSlot(this.slotKey).days.includes(i+1),
+        read:d=>!!d.rituals?.some(r=>r.day===i+1&&r.slot===this.slotKey)}));
+      case "properties":return [field("minutes","Min."),field("cents",t("Kosten €","Cost €")),
+        field("recipe",t("Rezeptlink","Recipe URL")),field("notes",t("Notizen","Notes"))];
+      case "ratings":return [{key:"average",label:"Ø ★",read:d=>stats[d.id].average},
+        {key:"count",label:t("Gegessen","Eaten"),read:d=>stats[d.id].count},
+        ...people.map(p=>({key:p.id,label:p.name,read:d=>stats[d.id].people[p.id]?.average}))];
+    }
+  }
+  cell(d,col){
+    const val=col.read(d),key=col.key,label=esc(d.name+" · "+col.label);
+    if(this.sheet==="ratings")return `<span class="score">${key==="count"?val:this.score(val)}</span>`;
+    if(this.sheet==="properties"){
+      const attrs=`data-field="${key}" aria-label="${label}"`;
+      if(key==="notes")return `<textarea ${attrs} rows="2" maxlength="2000">${esc(val)}</textarea>`;
+      const fmt=key==="cents"&&val!=null?(val/100).toFixed(2).replace(".",this.de?",":"."):val;
+      return `<input ${attrs} value="${esc(fmt)}" ${key==="recipe"?'type="url" class="wide" maxlength="2048" placeholder="https://"':
+        key==="minutes"?'inputmode="numeric"':'inputmode="decimal"'}>`;
+    }
+    if(col.disabled)return "—";
+    if(key==="auto"&&d.rituals?.length)return `<span class="ritual" title="${this.sheetNames.rituals}">↻</span>`;
+    return `<label class="mark" title="${label}"><input type="checkbox" aria-label="${label}"
+      data-field="${key==="auto"?"auto":this.sheet}" value="${key}" ${checked(val)}></label>`;
+  }
   dishList(){
-    const term=this.query.trim().toLowerCase();
+    const term=this.query.trim().toLowerCase(),cols=this.columns(),t=this.t.bind(this);
     const rows=this.data.dishes.filter(d=>!!d.archived===this.archived && d.name.toLowerCase().includes(term)
       && [...this.filter].every(key=>d.categories?.includes(key)));
-    rows.sort((a,b)=>a.name.localeCompare(b.name,this.de?"de":"en"));
-    return rows.map(d=>{
-      const stat=this.data.stats[d.id];
-      if(this.renaming===d.id) return `<div class="line"><label>${this.t("Neuer Name für alle Wochen","New name for all weeks")}
-        <input id="rename-name" maxlength="100" value="${esc(d.name)}"></label>
-        <div class="flex">${btn("dish-save",this.t("Speichern","Save"),d.id,"primary")}
-        ${btn("dish-cancel",this.t("Abbrechen","Cancel"))}</div></div>`;
-      return `<div class="bar line"><div><strong>${esc(d.name)}</strong>
-        ${this.ritualText(d)}${this.tags(d.id)}${this.dishInfo(d.id)}
-        <small>${stat.count?stat.count+"× · "+this.score(stat.average):this.t("Noch nicht gegessen","Not eaten yet")}</small></div>
-        <div class="flex">${btn("dish-details","Details",d.id,"soft")}${btn("dish-rename",this.t("Umbenennen","Rename"),d.id)}
-        ${btn("dish-toggle",this.archived?this.t("Wiederherstellen","Restore"):this.t("Archivieren","Archive"),d.id)}</div></div>`;
-    }).join("")||`<small>${this.t("Keine Gerichte gefunden.","No dishes found.")}</small>`;
+    const byName=(a,b)=>a.name.localeCompare(b.name,this.de?"de":"en",{numeric:true});
+    const sort=cols.find(c=>c.key===this.sortKey);
+    rows.sort((a,b)=>{
+      if(!sort)return this.direction*byName(a,b);
+      const x=sort.read(a),y=sort.read(b);
+      if(x==null||y==null)return (x==null)-(y==null)||byName(a,b);
+      return this.direction*(typeof x==="string"?x.localeCompare(y):x-y)||byName(a,b);
+    });
+    const head=(key,label,icon,color)=>`<th scope="col" aria-sort="${key!==this.sortKey?"none":this.direction===1?"ascending":"descending"}">
+      <button type="button" data-act="sort" data-key="${key}" title="${esc(label)}">${icon?`<span class="emoji" style="--tag:${esc(color)}">${esc(icon)}</span>`:""}${esc(label)}${key===this.sortKey?(this.direction===1?" ↑":" ↓"):""}</button></th>`;
+    const props=this.sheet==="properties",cats=this.sheet==="categories"&&cols.length>0;
+    const help={
+      categories:t("Gerichte links für Sammeländerungen markieren.","Select dishes on the left for bulk changes."),
+      slots:t("Ohne Mahlzeit gilt das Gericht für alle. ↻ Rituale sind vom Zufall ausgenommen.","No slot selected means all slots. ↻ Rituals are excluded from suggestions."),
+      rituals:t("Feste Termine ab heute. Ein Strich bedeutet, dass die Mahlzeit an dem Tag entfällt.","Repeat from today. Dashes mark unavailable weekdays."),
+      properties:t("Felder speichern beim Verlassen.","Fields save when you leave them."),
+      ratings:t("Alle Wochen · Bewertungen im Plan ändern.","All weeks · Edit ratings in the plan.")};
+    const tools=this.sheet==="rituals"?`<select id="ritual-slot" aria-label="${t("Mahlzeit","Meal")}">${this.data.slots.map(s=>opt(s.id,s.name,s.id===this.slotKey)).join("")}</select>`:"";
+    const bulk=cats?`<div class="bulk flex" hidden><small id="selection"></small><select id="bulk-category" aria-label="${t("Kategorie","Category")}">${cols.map(c=>opt(c.key,c.icon+" "+c.label,false)).join("")}</select>
+      ${btn("bulk",t("Zuweisen","Assign"),"add") }${btn("bulk",t("Entfernen","Remove"),"remove")}${btn("clear",t("Abwählen","Clear"))}</div>`:"";
+    return `<div class="stack">${tools}<small>${help[this.sheet]}</small>${bulk}
+      ${!rows.length?`<p>${t("Keine passenden Gerichte","No matching dishes")}</p>`:`<div class="sheet" tabindex="0">
+      <table aria-label="${this.sheetNames[this.sheet]}"><thead><tr>${head("name",t("Gericht","Dish"))}${cols.map(c=>head(c.key,c.label,c.icon,c.color)).join("")}
+      ${props?`<th>${t("Archiv","Archive")}</th>`:""}</tr></thead><tbody>
+      ${rows.map(d=>`<tr data-row="${d.id}"><th scope="row">${props?`<input data-field="name" maxlength="100" aria-label="${t("Gericht","Dish")}" value="${esc(d.name)}">`:
+        cats?`<label class="namecell"><input class="row-select" type="checkbox" value="${d.id}" ${checked(this.selected.has(d.id))}>${esc(d.name)}</label>`:esc(d.name)}</th>
+        ${cols.map(c=>`<td>${this.cell(d,c)}</td>`).join("")}
+        ${props?`<td>${btn("dish-toggle",this.archived?t("Wiederherstellen","Restore"):t("Archivieren","Archive"),d.id)}</td>`:""}</tr>`).join("")}
+      </tbody></table></div>`}</div>`;
+  }
+  selection(){
+    const bar=this.find(".bulk");
+    if(!bar)return;
+    bar.hidden=!this.selected.size;
+    this.find("#selection").textContent=this.selected.size+" "+this.t("markiert","selected");
+  }
+  redraw(keep=false){
+    const old=this.find(".sheet");
+    const x=old?.scrollLeft,y=old?.scrollTop;
+    this.find("#dish-list").innerHTML=this.dishList();
+    const sheet=this.find(".sheet");
+    if(keep&&sheet&&old)sheet.scrollTo(x,y);
+    this.selection();
+  }
+  async changeSheet(el){
+    const value=el.value;
+    if(!await this.settled())return;
+    if(el.id==="sheet-mode")this.sheet=value;else this.slotKey=value;
+    this.selected.clear();this.sortKey="name";this.direction=1;
+    this.redraw();
+  }
+  async settled(){
+    while(this.saving)if(!await this.saving)return false;
+    return true;
+  }
+  saveCell(el){
+    const field=el.dataset.field,id=el.closest("tr").dataset.row;
+    const args={ids:[id],field,value:el.type==="checkbox"?el.checked:el.value,key:el.value};
+    if(field==="rituals"){args.key=this.slotKey;args.day=Number(el.value)}
+    this.enqueue(async()=>{
+      if(field==="name"){
+        this.data=await this.request("rename_dish",{id,name:args.value.trim()});
+        if(el.value===args.value)el.value=this.dish(id);
+        return;
+      }
+      if(field==="minutes"||field==="cents"){
+        const raw=args.value.trim().replace(",",".");
+        if(raw&&!(field==="minutes"?/^\d+$/:/^\d+(\.\d{1,2})?$/).test(raw))throw {code:"number"};
+        args.value=raw?Math.round(Number(raw)*(field==="minutes"?1:100)):null;
+      }
+      if(field==="recipe")args.value=args.value.trim();
+      this.data=await this.request("dish_cells",args);
+    });
+  }
+  enqueue(write){
+    const status=this.find(".save-note");
+    status.textContent=this.t("Speichert …","Saving …");
+    const prior=this.saving;
+    const task=(async()=>{
+      if(prior&&!await prior)return false;
+      await write();
+      return true;
+    })().catch(err=>{
+      this.selected.clear();this.redraw(true);
+      this.error(err);
+      return false;
+    });
+    this.saving=task;
+    task.then(ok=>{
+      if(this.saving!==task)return;
+      this.saving=null;
+      this.notice=ok?this.t("Gespeichert","Saved"):this.t("Nicht gespeichert. Eingaben prüfen.","Not saved. Check entries.");
+      status.textContent=this.notice;
+      if(ok)this.shadowRoot.querySelector("[role=alert]").textContent="";
+    });
   }
   async updateLibrary(action,args){
     this.busy=true;
     this.main.inert=true;
     try{
       this.data=await this.request(action,args);
-      this.renaming=null;
+      this.selected.clear();
       if(action==="add_dishes"){
         const {added,duplicate,archived}=this.data.report;
         this.notice=this.t(`${added} hinzugefügt · ${duplicate} doppelt · ${archived} bereits im Archiv`,
           `${added} added · ${duplicate} duplicates · ${archived} already archived`);
         this.batch="";this.query="";this.archived=false;this.filter.clear();
+      }else if(action==="dish_cells"){
+        this.notice=this.t("Gespeichert","Saved")+" · "+args.ids.length;
       }else if(action==="archive_dish"){
         this.notice=this.dish(args.id)+" · "+(args.archived?this.t("Archiviert","Archived"):this.t("Wiederhergestellt","Restored"));
       }else this.notice=this.t("Gespeichert","Saved")+" · "+this.dish(args.id);
@@ -579,19 +683,19 @@ class OurMeals extends HTMLElement {
   }
   input(el){
     const d=el.dataset;
-    if(el.classList.contains("ritual-day")){
-      this.find("#random-options").hidden=!!this.find(".ritual-day:checked");
-      return;
-    }
     if(el.classList.contains("pick")){
       const selected=this.all(".pick:checked").map(node=>this.picks[+node.value]);
       this.find("#preview-goals").innerHTML=this.previewGoals(selected);
       this.find('[data-act="accept"]').disabled=!selected.length;
       return;
     }
+    if(el.classList.contains("row-select")){
+      if(el.checked)this.selected.add(el.value);else this.selected.delete(el.value);
+      this.selection();return;
+    }
     if(el.classList.contains("filter-tag")){
       if(el.checked)this.filter.add(el.value);else this.filter.delete(el.value);
-      this.find("#dish-list").innerHTML=this.dishList();return;
+      this.selected.clear();this.settled().then(()=>this.redraw());return;
     }
     if(el.classList.contains("kind")){
       el.closest(".rule-row").querySelector(".target-label").hidden=el.value==="prefer";return;
@@ -607,8 +711,7 @@ class OurMeals extends HTMLElement {
     }
     if(el.id==="dish-search"){
       this.query=el.value;
-      this.renaming=null;
-      this.find("#dish-list").innerHTML=this.dishList();
+      this.selected.clear();this.settled().then(()=>this.redraw());
       return;
     }
     if(el.id==="name"){
@@ -652,21 +755,27 @@ class OurMeals extends HTMLElement {
     }
   }
   async act(a,k){
+    if(this.page==="library"&&!await this.settled())return;
+    if(a==="sort"){
+      this.direction=k===this.sortKey?-this.direction:k==="name"?1:-1;this.sortKey=k;
+      this.redraw(true);this.find(".save-note").textContent=this.columns().find(c=>c.key===k)?.label||this.t("Gericht","Dish");return;
+    }
+    if(a==="clear"){this.selected.clear();this.redraw(true);return}
+    if(a==="bulk"){
+      const ids=[...this.selected],key=this.find("#bulk-category").value;
+      if(ids.length)return this.updateLibrary("dish_cells",{ids,key,field:"categories",value:k==="add"});
+      return;
+    }
     if(a==="library"){
       this.filter=new Set();
       this.query=this.batch=this.notice="";
-      this.renaming=null;this.archived=false;this.page="library";
+      this.selected=new Set();this.sheet="categories";this.sortKey="name";this.direction=1;
+      this.slotKey=this.data.slots.at(-1).id;this.archived=false;this.page="library";
       this.render();return;
     }
     if(a==="dish-tab"){
-      this.archived=k==="1";this.renaming=null;this.query="";this.notice="";
+      this.archived=k==="1";this.selected.clear();this.query="";this.notice="";
       this.render();return;
-    }
-    if(a==="dish-rename"||a==="dish-cancel"){
-      this.renaming=a==="dish-rename"?k:null;
-      this.find("#dish-list").innerHTML=this.dishList();
-      this.find("#rename-name")?.select();
-      return;
     }
     if(a==="dish-add"){
       const names=this.batchNames();
@@ -674,21 +783,14 @@ class OurMeals extends HTMLElement {
       if(names.some(n=>[...n.normalize("NFKC").replace(/\s+/g," ")].length>100))throw {code:"dish_name"};
       return this.updateLibrary("add_dishes",{names});
     }
-    if(a==="dish-save"){
-      const name=this.find("#rename-name").value.trim();
-      if(!name)throw {code:"dish_name"};
-      return this.updateLibrary("rename_dish",{id:k,name});
-    }
     if(a==="dish-toggle")return this.updateLibrary("archive_dish",{id:k,archived:!this.archived});
-    if(a==="dish-details"){this.detailId=k;this.page="detail";this.render();return}
-    if(a==="save-details")return this.saveDetails();
     if(a==="category-page"){
       const {categories,weekly,sources}=this.data;
       this.cats=JSON.parse(JSON.stringify({categories,weekly,sources}));
       this.page="categoryPage";this.render();return;
     }
     if(a.startsWith("cat-")||a==="save-categories")return this.categoryAction(a,k);
-    if(a==="back"&&["categoryPage","detail"].includes(this.page)){this.page="library";this.render();return}
+    if(a==="back"&&this.page==="categoryPage"){this.page="library";this.render();return}
     if(a==="back"){this.page="plan";return this.load()}
     if(a==="view"){
       if(k===this.mode)return;

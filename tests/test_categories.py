@@ -34,6 +34,45 @@ class Categories(unittest.TestCase):
         self.call("dish_details", id=key, details=info | kwargs)
         return key
 
+    def test_table_bulk_edit_is_atomic(self):
+        a = self.dish("A", [self.a])
+        b = self.dish("B", [self.b])
+        self.plan("A", self.dinner, status="eaten")
+        stats = self.v["stats"]
+        args = dict(ids=[a, b], field="categories", key=self.c, value=True)
+        self.call("dish_cells", **args)
+        self.assertEqual([d["categories"] for d in self.v["dishes"]],
+                         [[self.a, self.c], [self.b, self.c]])
+        self.call("dish_cells", **dict(args, key=self.a, value=False))
+        self.assertEqual(self.v["stats"], stats)
+        self.assertEqual(self.v["dishes"][0]["categories"], [self.c])
+        before = self.call("export")
+        for bad in (dict(ids=[a, "missing"]), dict(ids=[a, a]), dict(field="minutes"),
+                    dict(key="unknown"), dict(value=1), dict(ids=[a], field="id"),
+                    dict(ids=[a], field="recipe", value="javascript:bad")):
+            with self.assertRaises(Invalid):
+                self.call("dish_cells", **dict(args, **bad))
+        self.assertEqual(self.call("export"), before)
+
+    def test_table_fields_and_rituals(self):
+        key = self.dish("Soup", [])
+        for field, value in (("auto", False), ("minutes", 45), ("cents", 0),
+                             ("recipe", "https://example.com"), ("notes", "Fresh")):
+            self.call("dish_cells", ids=[key], field=field, value=value)
+            self.assertEqual(self.v["dishes"][0][field], value)
+        self.call("dish_cells", ids=[key], field="slots", key=self.dinner, value=True)
+        args = dict(ids=[key], field="rituals", key=self.dinner, day=7, value=True)
+        self.call("dish_cells", **args)
+        self.call("dish_cells", **args)
+        self.assertEqual(len(self.v["meals"]), 1)
+        self.assertEqual(self.v["dishes"][0]["rituals"][0]["since"], str(TODAY))
+        with self.assertRaises(Invalid):
+            self.call("dish_cells", **dict(args, key=self.kita))
+        self.call("dish_cells", **dict(args, value=False))
+        self.assertFalse(self.v["meals"])
+        self.assertEqual(self.v["dishes"][0]["slots"], [self.dinner])
+        self.assertFalse(self.v["dishes"][0]["auto"])
+
     def rule(self, category, kind="min", target=1, **kw):
         return dict(category=category, kind=kind, target=target,
                     slots=[], days=list(range(1, 8))) | kw

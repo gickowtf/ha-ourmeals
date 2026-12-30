@@ -231,8 +231,42 @@ def occurrences(data, start, length):
     return result
 
 
+def edit_cells(data, cmd, today):
+    """Apply one column change to one dish or a selection, within the store transaction."""
+    dishes = index(data["dishes"])
+    ids, field, value = cmd["ids"], cmd["field"], cmd["value"]
+    references(ids, dishes)
+    check(ids and (len(ids) == 1 or field == "categories"))
+    for key in ids:
+        dish = dishes[key]
+        if field in ("categories", "slots"):
+            check(type(value) is bool)
+            ref = cmd["key"]
+            references([ref], index(data[field]))
+            items = dish.setdefault(field, [])
+            if value and ref not in items:
+                items.append(ref)
+            elif not value and ref in items:
+                items.remove(ref)
+        elif field == "rituals":
+            slot, dow = cmd["key"], cmd["day"]
+            check(type(value) is bool and type(dow) is int and slot in index(data["slots"])
+                  and dow in index(data["slots"])[slot]["days"], "ritual")
+            rules = dish.setdefault("rituals", [])
+            match = next((r for r in rules if (r["slot"], r["day"]) == (slot, dow)), None)
+            if value and not match:
+                rules.append(dict(slot=slot, day=dow, since=today.isoformat()))
+            elif not value and match:
+                rules.remove(match)
+        else:
+            check(field in ("auto", "minutes", "cents", "recipe", "notes"))
+            dish[field] = value
+
+
 def edit(data, cmd, today):
     action = cmd["action"]
+    if action == "dish_cells":
+        return edit_cells(data, cmd, today)
     if action == "add_dishes":
         return add_dishes(data, cmd["names"])
     if action == "dish_details":

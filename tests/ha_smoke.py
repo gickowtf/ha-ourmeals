@@ -86,6 +86,10 @@ async def run(folder):
         compact = await send(dict(action="view", view="today"))
         assert len(compact["meals"]) == 2
         assert any(m.get("ritual") for m in compact["meals"])
+        changed = await send(dict(action="dish_cells", revision=compact["revision"],
+                                  ids=[d["id"] for d in compact["dishes"]],
+                                  field="categories", key=cat, value=True))
+        assert all(cat in d["categories"] for d in changed["dishes"])
         print("WebSocket smoke test passed")
         assert await manager.async_unload(entry.entry_id)
     finally:
