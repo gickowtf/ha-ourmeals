@@ -33,18 +33,18 @@ Ein **✓** vor dem Gericht bedeutet, dass es als gegessen bestätigt wurde. **�
 Für selbst gebackenes Brot am Sonntagabend ist die Einrichtung in der Karte in wenigen Schritten erledigt.
 
 1. **Gerichte** öffnen und das Brot bei Bedarf einmal hinzufügen.
-2. Beim Gericht **Details → Wöchentliches Ritual** öffnen.
-3. In der Zeile **Abendessen** den Tag **So** auswählen und **Details speichern**.
+2. In der Tabelle **Rituale** die Mahlzeit **Abendessen** wählen.
+3. In der Zeile des Brots **So** anhaken. Die Karte speichert sofort.
 
 Mehrere Wochentage und Mahlzeiten sind möglich. Die angezeigten Wochentage entsprechen den Einstellungen der jeweiligen Mahlzeit. Die Termine beginnen ab dem Tag der Einrichtung und verwenden die Standardteilnehmer. Ein Ritual ist auch ohne Zufallsplanung aktiv. Die Wochenziele und der Sensor berücksichtigen es als geplantes Essen. Erst **Als gegessen speichern** zählt das Gericht in der Statistik.
 
 Ein Ritual hat Vorrang vor Zufallsvorschlägen. Das Gericht wird nicht zusätzlich ausgelost. Andere manuell eingetragene Gerichte bleiben am selben Termin erhalten. Ein bereits eingetragenes identisches Gericht erscheint nur einmal.
 
-Über den mit **↻ Ritual** markierten Eintrag kannst du einen einzelnen Termin ändern, verschieben oder mit **Diesmal auslassen** absagen. Die Folgewochen bleiben dabei unverändert. Zum Beenden entferne die Haken in den Gerichtedetails. Automatisch angezeigte Termine ohne eigene Speicherung entfallen dann. Bereits einzeln gespeicherte Termine, Ausnahmen und Bewertungen bleiben erhalten. Im Archiv pausiert die Wiederholung.
+Über den mit **↻** markierten Eintrag kannst du einen einzelnen Termin ändern, verschieben oder mit **Diesmal auslassen** absagen. Die Folgewochen bleiben dabei unverändert. Zum Beenden entferne die Haken in der Tabelle **Rituale**. Automatisch angezeigte Termine ohne eigene Speicherung entfallen dann. Bereits einzeln gespeicherte Termine, Ausnahmen und Bewertungen bleiben erhalten. Im Archiv pausiert die Wiederholung.
 
 ### Gerichte verwalten
 
-Über **Gerichte** oben in der Karte kannst du einzelne Namen oder eine ganze Liste einfügen. Pro Zeile steht ein Gericht. Wähle **Hinzufügen**. Beispiel zum Kopieren
+Über **Gerichte → ＋ Gerichte hinzufügen** oben in der Karte kannst du einzelne Namen oder eine ganze Liste einfügen. Pro Zeile steht ein Gericht. Wähle **Hinzufügen**. Beispiel zum Kopieren
 
 ```text
 Spaghetti Bolognese
@@ -54,16 +54,24 @@ Pfannkuchen
 
 Bis zu 1.000 Namen mit je 100 Zeichen pro Vorgang. Leere Zeilen, doppelte Namen und bereits archivierte Gerichte werden übersprungen. Nur neue Namen kommen hinzu. Die Liste ändert keine Planeinträge oder Bewertungen. Der JSON-Import in den Einstellungen ist weiterhin ausschließlich für die vollständige Wiederherstellung gedacht.
 
-- **Umbenennen** aktualisiert den Namen auch in bisherigen Wochen. Bewertungen und Häufigkeiten bleiben erhalten.
-- **Archivieren** entfernt das Gericht aus der Autovervollständigung und dem Zufallsplan. Bestehende Mahlzeiten und ihre Bewertungen bleiben sichtbar.
-- **Archiv → Wiederherstellen** gibt das Gericht für neue Einträge frei.
+Unter **Gerichte** öffnet sich die Tabelle **Kategorien**. Über die Auswahlliste wechselst du zwischen fünf Tabellen. Beim seitlichen Scrollen bleiben die Namen links stehen. Tippe auf einen Spaltenkopf zum Sortieren und erneut für die umgekehrte Reihenfolge. Die Suche und die Kategoriefilter lassen sich kombinieren.
+
+| Tabelle | Bedienung |
+|---|---|
+| Kategorien | Einzelne Haken direkt setzen. Für mehrere Gerichte links die Namen markieren, oben eine Kategorie wählen und **Zuweisen** oder **Entfernen** antippen. |
+| Mahlzeiten | **Zufall** aktiviert die Vorschläge für ein Gericht. Wähle die passenden Mahlzeiten. Ohne Haken bei den Mahlzeiten sind alle erlaubt. Rituale sind vom Zufallsplan ausgenommen. |
+| Rituale | Mahlzeit auswählen und Wochentage anhaken. Ein Strich kennzeichnet nicht verfügbare Tage. |
+| Eigenschaften | Namen, Minuten, Gesamtkosten in Euro, Rezeptlink und Notizen direkt ändern. **Archivieren** steht rechts am Zeilenende. Im **Archiv** kannst du das Gericht wiederherstellen. |
+| Bewertungen | Familienwertung, Anzahl gegessener Mahlzeiten und Durchschnitte je Person vergleichen. Einzelne Sterne änderst du am jeweiligen Termin im Plan. |
+
+Haken speichern sofort, Textfelder beim Verlassen. Warte vor dem Schließen des Dashboards auf **Gespeichert**. Die Auswahl für Sammeländerungen wird beim Filtern oder Wechsel der Tabelle aufgehoben. Umbenennen aktualisiert auch frühere Wochen. Archivierte Gerichte verschwinden aus den Vorschlägen und der Autovervollständigung. Bisherige Einträge und Bewertungen bleiben erhalten.
 
 Zur Verwaltung sind dieselben Steuerrechte wie für das Planen nötig. Nach einem Update Home Assistant neu starten und das Dashboard neu laden. Die Integration liefert ihr eigenes Logo für Home Assistant ab 2026.3 mit. Die Karte lädt das Logo direkt.
 
 ### Kategorien, Gerichtedetails und Wochenziele
 
 1. Als Administrator unter **Gerichte → Kategorien & Regeln** die acht Beispielkategorien anpassen oder eigene mit Emoji, Farbe und Namen anlegen. Regeln sind anfangs leer. Kategoriezuordnungen und Regeln werden beim Entfernen einer verwendeten Kategorie nach Bestätigung mit entfernt. Die Gerichte und ihre Bewertungen bleiben erhalten.
-2. Unter **Gerichte → Details** pro Gericht beliebig viele Kategorien wählen. Hier lassen sich auch Zubereitungszeit in Minuten, geschätzte Gesamtkosten in Euro, Rezeptlink (HTTP oder HTTPS), Notizen und die Freigabe zur Zufallsplanung eintragen. Sind keine geeigneten Mahlzeiten ausgewählt, ist das Gericht für alle freigegebenen Mahlzeiten geeignet. Die manuelle Planung bleibt frei.
+2. Unter **Gerichte → Kategorien** pro Gericht beliebig viele Kategorien anhaken. Die manuelle Planung bleibt frei.
 3. Unter **Gerichte → Kategorien & Regeln → ＋ Regel** Kategorie, Ziel, Wochentage und Mahlzeiten wählen. Ohne ausgewählte Mahlzeiten gilt die Regel für alle. Speichern. Die Wochenübersicht erscheint unter dem Plan und lässt sich im Karteneditor ausblenden.
 
 | Beispiel | Einstellung | Wirkung |
@@ -117,11 +125,19 @@ The household is stored in `ourmeals.sqlite3` in the HA configuration directory 
 
 ### Dish library
 
-Open **Dishes** and paste one name per line. **Add** appends up to 1,000 dishes at once, with up to 100 characters per name. Existing, repeated and archived names are skipped. The planner and ratings are preserved. **Rename** updates all weeks while retaining history. **Archive** hides a dish from autocomplete and automatic planning. Choose **Archive → Restore** to use it again. Managing dishes requires the same control permission as planning.
+Open **Dishes → ＋ Add dishes** and paste one name per line. **Add** appends up to 1,000 dishes at once, with up to 100 characters per name. Existing, repeated and archived names are skipped. The planner and ratings are preserved. Edit names in **Properties** to update all weeks while retaining history. **Archive** hides a dish from autocomplete and automatic planning. In **Properties**, choose **Archive → Restore** to use it again. Managing dishes requires the same control permission as planning.
+
+Use the selector in **Dishes** to switch tables. Tap a header to sort. Dish names stay visible when scrolling sideways. Checkboxes save immediately and text fields save on blur. Wait for **Saved** before closing the dashboard.
+
+- **Categories** supports both individual checkboxes and bulk changes. Select dish names on the left, choose a category and press **Assign** or **Remove**. Filtering or switching tables clears the selection.
+- **Meals** controls suggestion eligibility and allowed meal slots.
+- **Rituals** sets recurring weekdays for the selected meal slot.
+- **Properties** lets you edit names, preparation time, price in euros, recipe links and notes or archive a dish.
+- **Ratings** shows family and individual averages and meal counts. Edit ratings on the plan.
 
 ### Categories and planning
 
-Admins can edit categories, colors, emoji and weekly rules via **Dishes → Categories & rules**. Assign one or more categories under **Dishes → Details**, along with optional preparation time, estimated cost in euros, a recipe URL, notes, automatic planning eligibility and meal slots. With no slots selected, the dish can appear in any enabled slot. The library filters by all selected categories together.
+Admins can edit categories, colors, emoji and weekly rules via **Dishes → Categories & rules**. Assign one or more categories under **Dishes → Categories**. With no slots selected, the dish can appear in any enabled slot. The library filters by all selected categories together.
 
 Each category counts once per date and meal slot, across planned and eaten dishes. Cancelled entries are excluded. Rules can be scoped to weekdays and meal slots. Suggestions respect maximums and try to reach minimums. A matching preference triples the selection weight. **Variety** reduces the weight to one quarter for categories already scheduled in selected slots earlier today or the previous day. Manual plans remain unrestricted. The weekly summary and preview show any unmet targets. Turn off **Show weekly goals** in the card editor to hide the summary on the plan.
 
@@ -131,11 +147,11 @@ Switch between **Today**, **Today + tomorrow** and **Week** directly on the card
 
 Suggestions fill only visible, enabled, empty slots from today onwards. Apply the selection to save it. Weekly targets and limits include meals on hidden days. On Sundays, the two-day preview shows separate totals for each week. Repeat intervals still apply across the week boundary.
 
-For a fixed meal such as homemade bread every Sunday evening, open **Dishes → Details → Weekly ritual**, select **Su** in the **Dinner** row and save. Choose any combination of the available weekdays and meal slots. Meals appear from setup day onwards, using the slot's default participants. The planner reserves these slots and excludes recurring dishes from random suggestions. Planned rituals count towards weekly goals. Confirm them as eaten for statistics.
+For a fixed meal such as homemade bread every Sunday evening, open **Dishes → Rituals**, choose **Dinner** and check **Su** in the bread row. Choose any combination of the available weekdays and meal slots. Meals appear from setup day onwards, using the slot's default participants. The planner reserves these slots and excludes recurring dishes from random suggestions. Planned rituals count towards weekly goals. Confirm them as eaten for statistics.
 
 Edit a single occurrence or select **Skip this time** without changing future weeks. Clear the repeat checkboxes to end the series. Only individually saved occurrences, ratings and exceptions are retained after removal. Archiving pauses recurrence.
 
-Version 0.4.0 keeps the same data and backup format as 0.3.0. Older household data and backups from 0.1.x and 0.2.x are upgraded automatically. Export a backup before updating for rollback. Versions before 0.3.0 cannot open format 3 backups.
+Version 0.5.0 keeps the same data and backup format as 0.3.0. Older household data and backups from 0.1.x and 0.2.x are upgraded automatically. Export a backup before updating for rollback. Versions before 0.3.0 cannot open format 3 backups.
 
 ### Optional YAML
 

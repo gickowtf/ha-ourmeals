@@ -127,6 +127,15 @@ def smoke(page, db):
                          ("recipe", "https://example.org/recipe"), ("notes", "Test note")]:
         page.locator(f'[data-field="{field}"]').fill(value)
     page.locator('[data-field="notes"]').blur()
+    page.get_by_text("Gespeichert", exact=True).wait_for()
+    cost = page.locator('[data-field="cents"]')
+    cost.fill("4,555")
+    cost.blur()
+    page.get_by_text("Bitte Minuten und Kosten prüfen.", exact=True).wait_for()
+    assert cost.input_value() == "4,50"
+    cost.fill("4,60")
+    cost.blur()
+    page.get_by_text("Gespeichert", exact=True).wait_for()
     mode.select_option("categories")
     tags.first.wait_for()
     assert tags.first.is_checked() and tags.last.is_checked()

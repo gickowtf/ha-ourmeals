@@ -570,7 +570,10 @@ class OurMeals extends HTMLElement {
   }
   async changeSheet(el){
     const value=el.value;
-    if(!await this.settled())return;
+    if(!await this.settled()){
+      el.value=el.id==="sheet-mode"?this.sheet:this.slotKey;
+      return;
+    }
     if(el.id==="sheet-mode")this.sheet=value;else this.slotKey=value;
     this.selected.clear();this.sortKey="name";this.direction=1;
     this.redraw();
@@ -581,7 +584,8 @@ class OurMeals extends HTMLElement {
   }
   saveCell(el){
     const field=el.dataset.field,id=el.closest("tr").dataset.row;
-    const args={ids:[id],field,value:el.type==="checkbox"?el.checked:el.value,key:el.value};
+    const args={ids:[id],field,value:el.type==="checkbox"?el.checked:el.value};
+    if(field==="categories"||field==="slots")args.key=el.value;
     if(field==="rituals"){args.key=this.slotKey;args.day=Number(el.value)}
     this.enqueue(async()=>{
       if(field==="name"){
@@ -593,6 +597,7 @@ class OurMeals extends HTMLElement {
         const raw=args.value.trim().replace(",",".");
         if(raw&&!(field==="minutes"?/^\d+$/:/^\d+(\.\d{1,2})?$/).test(raw))throw {code:"number"};
         args.value=raw?Math.round(Number(raw)*(field==="minutes"?1:100)):null;
+        if(raw&&!Number.isSafeInteger(args.value))throw {code:"number"};
       }
       if(field==="recipe")args.value=args.value.trim();
       this.data=await this.request("dish_cells",args);
@@ -601,6 +606,7 @@ class OurMeals extends HTMLElement {
   enqueue(write){
     const status=this.find(".save-note");
     status.textContent=this.t("Speichert …","Saving …");
+    // Use the revision returned by the previous edit, even for rapid taps.
     const prior=this.saving;
     const task=(async()=>{
       if(prior&&!await prior)return false;
@@ -617,7 +623,12 @@ class OurMeals extends HTMLElement {
       this.saving=null;
       this.notice=ok?this.t("Gespeichert","Saved"):this.t("Nicht gespeichert. Eingaben prüfen.","Not saved. Check entries.");
       status.textContent=this.notice;
-      if(ok)this.shadowRoot.querySelector("[role=alert]").textContent="";
+      if(ok){
+        this.shadowRoot.querySelector("[role=alert]").textContent="";
+        if(this.sheet==="categories"&&this.filter.size){
+          this.selected.clear();this.redraw(true);
+        }
+      }
     });
   }
   async updateLibrary(action,args){

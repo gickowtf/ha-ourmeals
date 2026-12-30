@@ -1,3 +1,12 @@
+## ourMeals 0.5.0
+
+- **Gerichte** öffnet eine Tabelle mit Häkchen. Mehrere Gerichte links markieren, eine Kategorie wählen und gemeinsam zuweisen oder entfernen.
+- Zwischen **Kategorien**, **Mahlzeiten**, **Rituale**, **Eigenschaften** und **Bewertungen** wechseln. Auf Spaltenköpfe tippen, um zu sortieren. Beim seitlichen Scrollen bleiben die Namen sichtbar.
+- Häkchen speichern sofort, Textfelder beim Verlassen. Einzelbewertungen weiterhin über den Termin im Plan ändern.
+- Das Datenformat bleibt unverändert. Nach dem Update Home Assistant neu starten und das Dashboard neu laden.
+
+**English** · Edit dishes in sortable tables with pinned names and automatic saving. Apply or remove a category for multiple dishes at once. Manage meal slots, rituals and properties, and compare ratings by person. Restart Home Assistant and reload the dashboard after updating.
+
 ## ourMeals 0.4.1
 
 - **Freie Mahlzeiten füllen** öffnet die Vorschläge wieder. Die Karte verwendet für die Vorschlagsansicht einen eigenen Namen, damit Home Assistant sie mit seiner Eigenschaft `preview` nicht überschreibt.
