@@ -45,6 +45,19 @@ textarea{resize:vertical;display:block;width:100%;margin:7px 0;font:inherit;font
 .library .filters{justify-content:space-between}
 .library .filters input[type=search]{flex:1 1 140px}
 .library .line:last-child{border-bottom:0}
+.tags{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0}
+.tag{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:8px;
+  background:color-mix(in srgb,var(--tag) 12%,transparent);border-inline-start:3px solid var(--tag);font-size:13px}
+.tag.check{cursor:pointer;min-height:40px}.tag:has(:checked){background:color-mix(in srgb,var(--tag) 23%,transparent)}
+.catrow{display:grid;grid-template-columns:58px 1fr 54px auto;align-items:center;gap:6px}
+.catrow input[type=color]{height:44px;padding:3px;cursor:pointer}
+.goal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:6px 0}
+.goal small{grid-column:1/-1}.goal b{font-weight:500;font-variant-numeric:tabular-nums}
+.goals{padding:10px 12px;border:1px solid var(--line);border-radius:12px}
+.goals summary{font-weight:500}.goals .goal+.goal{border-top:1px solid var(--line)}
+.tagline{margin:4px 0}.recipe{color:var(--accent);display:inline-block;padding:6px 0}
+.note{white-space:pre-wrap}.library [role=status]:empty{display:none}
+@container(max-width:420px){.catrow{grid-template-columns:52px 1fr 48px}.catrow button{grid-column:1/-1;justify-self:end}}
 .chip{padding:3px 6px;background:var(--wash);border-radius:6px}.suggest{width:100%;text-align:left}
 [hidden]{display:none!important}summary{cursor:pointer;padding:9px 0}details{border-bottom:1px solid var(--line)}
 @container(max-width:480px){.day{grid-template-columns:1fr}.grid{grid-template-columns:1fr}
@@ -60,7 +73,7 @@ class OurMeals extends HTMLElement {
     this.main.addEventListener("click", e=>{
       const b=e.target.closest("button");
       if(b && !this.busy) this.act(b.dataset.act,b.dataset.key).then(()=>{
-        if(["add","edit","stats","settings","suggest","back","eaten","planned","cancelled","accept","apply","library"].includes(b.dataset.act)
+        if(["add","edit","stats","settings","suggest","back","eaten","planned","cancelled","accept","apply","library","dish-details","category-page","save-details","save-categories"].includes(b.dataset.act)
           && this.getBoundingClientRect().top<0) this.scrollIntoView({block:"start"});
       }).catch(err=>this.error(err));
     });
@@ -114,6 +127,10 @@ class OurMeals extends HTMLElement {
       conflict:this.t("Anderswo geändert. Zurückgehen und neu öffnen.","Changed elsewhere. Go back and reopen."),
       denied:this.t("Keine Berechtigung.","Permission denied."),
       duplicate:this.t("Name oder Gericht bereits vorhanden.","Duplicate name or dish."),
+      reference:this.t("Diese Auswahl wird noch in Gerichten oder Regeln verwendet.","This item is still assigned to dishes or rules."),
+      recipe:this.t("Bitte einen vollständigen http- oder https-Link angeben.","Enter a full http or https link."),
+      number:this.t("Bitte Minuten und Kosten prüfen.","Check minutes and cost."),
+      weekdays:this.t("Wähle mindestens einen Wochentag pro Regel.","Select at least one weekday per rule."),
       archived:this.t("Gericht ist archiviert. Unter Gerichte → Archiv wiederherstellen.","Dish archived. Restore it under Dishes → Archive."),
       batch:this.t("Bitte 1 bis 1.000 Namen eintragen.","Enter between 1 and 1,000 names."),
       dish_name:this.t("Bitte pro Gericht 1 bis 100 Zeichen eingeben.","Enter 1 to 100 characters per dish."),
@@ -133,20 +150,21 @@ class OurMeals extends HTMLElement {
       if(this.page==="plan"){this.data=data;this.render()}
     }catch(err){this.error(err)}finally{this.busy=false}
   }
-  async commit(action,args){
+  async commit(action,args,destination="plan"){
     this.busy=true;
     try{
       this.data=await this.request(action,args);
-      this.page="plan";this.render();
+      this.page=destination;this.render();
     }finally{this.busy=false}
   }
   render(){
     this.shadowRoot.querySelector('[role=alert]').textContent="";
     const title={plan:this.config?.title||"ourMeals",edit:this.t("Mahlzeit","Meal"),
       settings:this.t("Einstellungen","Settings"),stats:this.t("Statistik","Statistics"),
+      detail:this.t("Gericht bearbeiten","Edit dish"),categoryPage:this.t("Kategorien & Regeln","Categories & rules"),
       library:this.t("Gerichte","Dishes"),preview:this.t("Wochenvorschlag","Week suggestions")}[this.page];
     this.main.innerHTML=`<div class="stack"><div class="bar"><div class="flex">
-      <img class="brand" alt="" src="/ourmeals-static/icon.png?v=0.1.1"><h2>${esc(title)}</h2></div>
+      <img class="brand" alt="" src="/ourmeals-static/icon.png?v=0.2.0"><h2>${esc(title)}</h2></div>
       <div class="flex">${this.page==="plan"?btn("library",this.t("Gerichte","Dishes"))+btn("stats",this.t("Statistik","Statistics"))+
         (this.admin?btn("settings",this.t("Einstellungen","Settings")):""):btn("back",this.t("‹ Zurück","‹ Back"))}
       </div></div>${this[this.page]()}</div>`;
@@ -167,6 +185,7 @@ class OurMeals extends HTMLElement {
             const rated=Object.values(m.votes).filter(Boolean);
             const score=rated.length?this.score(rated.reduce((a,b)=>a+b)/rated.length):"";
             return btn("edit",`<strong class="${m.status}">${esc(this.dish(m.dish))}</strong>
+              ${this.tags(m.dish)}
               <small>${names.length===people.length?this.t("Alle","Everyone"):esc(names.join(", "))}</small>
               <small>${m.status==="eaten"?"✓ ":""}${this.status(m.status)} ${score}</small>`,m.id,"meal");
           }).join("")}
@@ -176,13 +195,17 @@ class OurMeals extends HTMLElement {
     return `<div class="bar">${btn("prev","‹ "+this.t("Zurück","Prev"))}<strong>${this.date(week)} – ${this.date(end)} ${end.slice(0,4)}</strong>
       ${btn("next",this.t("Weiter","Next")+" ›")}</div>
       <div class="bar">${btn("today",this.t("Diese Woche","This week"))}
-      ${btn("suggest",this.t("Freie Mahlzeiten füllen","Suggest meals"),"","soft")}</div><div>${days}</div>`;
+      ${btn("suggest",this.t("Freie Mahlzeiten füllen","Suggest meals"),"","soft")}</div><div>${days}</div>
+      ${this.config?.show_goals===false?"":this.goals()}`;
   }
   preview(){
-    if(!this.picks.length) return `<p>${this.t("Keine passenden Gerichte. Prüfe freie Mahlzeiten, die Wiederholungspause und deinen Vorrat an Gerichten.","No matches. Check free slots, repeat interval and dish list.")}</p>`;
+    if(!this.picks.length) return `<p>${this.t("Keine passenden Gerichte. Prüfe freie Mahlzeiten, Eignung, Wochenlimits und Wiederholungspause.","No matches. Check free slots, dish suitability, weekly limits and repeat interval.")}</p>${this.goals()}`;
     return this.picks.map((p,i)=>`<label class="check box"><input type="checkbox" class="pick" value="${i}" checked>
       <span>${this.date(p.date,true)} · ${esc(this.getSlot(p.slot).name)}<br><strong>${esc(this.dish(p.dish))}</strong><br>
-      <small>${this.t("Bewertung der Gruppe","Group rating")} ${this.score(p.average)} · ${p.last?this.t("Zuletzt","Last")+" "+p.last:this.t("Neu","New")}</small></span></label>`).join("")+
+      ${this.tags(p.dish)}${this.dishInfo(p.dish)}
+      <small>${this.t("Bewertung der Gruppe","Group rating")} ${this.score(p.average)} · ${p.last?this.t("Zuletzt","Last")+" "+p.last:this.t("Neu","New")}</small>
+      ${this.reasons(p)}</span></label>`).join("")+
+      `<div id="preview-goals" aria-live="polite">${this.goals(this.picks)}</div>`+
       `<div class="bar">${btn("suggest",this.t("Neu würfeln","Shuffle"))}${btn("accept",this.t("Auswahl einplanen","Apply selection"),"","primary")}</div>`;
   }
   edit(){
@@ -192,6 +215,7 @@ class OurMeals extends HTMLElement {
       <label>${this.t("Mahlzeit","Meal")}<select id="slot" ${attrs}>${this.options(m.date,m.slot)}</select></label></div>
       <label>${this.t("Gericht","Dish")}<input id="name" maxlength="100" autocomplete="off" value="${esc(m.name)}" ${attrs}></label>
       <div id="matches" hidden></div>
+      <div id="dish-info">${this.byName(m.name)}</div>
       <h3>${this.t("Wer isst mit?","Who's eating?")}</h3>
       <div>${this.data.people.map(p=>{
         const active=p.id in m.votes;
@@ -211,8 +235,158 @@ class OurMeals extends HTMLElement {
     return [1,2,3,4,5].map(k=>`<button type="button" aria-label="${k} ${this.t("von 5","of 5")}" aria-pressed="${k===value}"
       class="${k<=value?"lit":""}" data-act="star" data-key="${pid}|${k}">${k<=value?"★":"☆"}</button>`).join("");
   }
+  category(key){return this.data.categories.find(c=>c.id===key)}
+  dishRow(key){return this.data.dishes.find(d=>d.id===key)}
+  tag(c){
+    return `<span class="tag" style="--tag:${esc(c.color)}">${esc(c.icon)} ${esc(c.name)}</span>`;
+  }
+  tags(key){
+    const ids=this.dishRow(key)?.categories||[];
+    return ids.length?`<span class="tags">${ids.map(i=>this.tag(this.category(i))).join("")}</span>`:"";
+  }
+  tagOptions(cls,selected){
+    return `<div class="tags">${this.data.categories.map(c=>`<label class="tag check" style="--tag:${esc(c.color)}">
+      <input type="checkbox" class="${cls}" value="${c.id}" ${checked(selected.includes(c.id))}>
+      ${esc(c.icon)} ${esc(c.name)}</label>`).join("")}</div>`;
+  }
+  slotOptions(cls,selected){
+    return `<div class="flex">${this.data.slots.map(s=>`<label class="check">
+      <input type="checkbox" class="${cls}" value="${s.id}" ${checked(selected.includes(s.id))}>${esc(s.name)}</label>`).join("")}</div>`;
+  }
+  dishInfo(key){
+    const d=this.dishRow(key),parts=[];
+    if(d.minutes)parts.push(d.minutes+" min");
+    if(d.cents!=null)parts.push((d.cents/100).toLocaleString(this.de?"de-DE":"en-IE",{style:"currency",currency:"EUR"}));
+    if(d.auto===false)parts.push(this.t("Nur manuell","Manual only"));
+    return parts.length?`<small>${parts.join(" · ")}</small><br>`:"";
+  }
+  byName(name){
+    const d=this.data.dishes.find(row=>row.name.toLowerCase()===name.trim().toLowerCase());
+    if(!d)return "";
+    const link=/^https?:\/\//i.test(d.recipe||"")?`<a class="recipe" href="${esc(d.recipe)}" target="_blank" rel="noopener noreferrer">${this.t("Rezept öffnen ↗","Open recipe ↗")}</a>`:"";
+    return this.tags(d.id)+this.dishInfo(d.id)+link+(d.notes?`<p class="note">${esc(d.notes)}</p>`:"");
+  }
+  detail(){
+    const d=this.dishRow(this.detailId);
+    return `<h3>${esc(d.name)}</h3>
+      <div><strong>${this.t("Kategorien","Categories")}</strong>${this.tagOptions("dish-tag",d.categories||[])}</div>
+      <div class="grid"><label>${this.t("Zubereitung (Minuten)","Preparation (minutes)")}
+        <input type="number" id="minutes" min="1" max="10080" step="1" value="${d.minutes??""}"></label>
+      <label>${this.t("Kosten pro Gericht (€)","Cost per dish (€)")}
+        <input id="cost" type="text" inputmode="decimal" value="${d.cents==null?"":(d.cents/100).toFixed(2).replace(".",this.de?",":".")}"></label></div>
+      <label>${this.t("Rezeptlink","Recipe URL")}<input type="url" id="recipe" maxlength="2048" placeholder="https://" value="${esc(d.recipe)}"></label>
+      <label>${this.t("Notizen","Notes")}<textarea id="notes" rows="3" maxlength="2000">${esc(d.notes)}</textarea></label>
+      <section class="box">
+        <label class="check"><input id="auto" type="checkbox" ${checked(d.auto!==false)}>${this.t("Für Zufallsplan freigeben","Include in suggestions")}</label>
+        <small>${this.t("Geeignete Mahlzeiten · leer bedeutet alle. Manuell ist jedes Gericht möglich.","Suitable slots · empty means all. Manual plans remain unrestricted.")}</small>
+        ${this.slotOptions("dish-slot",d.slots||[])}
+      </section>${btn("save-details",this.t("Details speichern","Save details"),"","primary")}`;
+  }
+  async saveDetails(){
+    const cost=this.find("#cost").value.trim().replace(",",".");
+    const minutes=this.find("#minutes");
+    if(!minutes.validity.valid||(cost&&!/^\d{1,5}(\.\d{1,2})?$/.test(cost)))throw {code:"number"};
+    const recipe=this.find("#recipe").value.trim();
+    if(recipe&&(!/^https?:\/\//i.test(recipe)||!this.find("#recipe").validity.valid))throw {code:"recipe"};
+    const details={minutes:minutes.value?minutes.valueAsNumber:null,cents:cost?Math.round(Number(cost)*100):null,
+      notes:this.find("#notes").value,recipe,auto:this.find("#auto").checked,
+      categories:this.all(".dish-tag:checked").map(e=>e.value),slots:this.all(".dish-slot:checked").map(e=>e.value)};
+    this.notice=this.t("Gespeichert","Saved")+" · "+this.dish(this.detailId);
+    return this.commit("dish_details",{id:this.detailId,details},"library");
+  }
+  get weekdays(){return this.de?["Mo","Di","Mi","Do","Fr","Sa","So"]:["Mo","Tu","We","Th","Fr","Sa","Su"]}
+  reasons(p){
+    const names=ids=>ids.map(k=>esc(this.category(k).name)).join(", ");
+    const out=[];
+    if(p.helps.length)out.push(this.t("Wochenziel","Weekly goal")+" · "+names(p.helps.map(i=>this.data.weekly[i].category)));
+    if(p.preferred.length)out.push(this.t("Heute bevorzugt","Preferred today")+" · "+names(p.preferred.map(i=>this.data.weekly[i].category)));
+    if(p.repeated.length)out.push(this.t("Kürzlich geplant, geringer gewichtet","Recently planned, lower weight")+" · "+names(p.repeated));
+    return out.map(line=>`<br><small>${line}</small>`).join("");
+  }
+  goals(picks=[]){
+    const {weekly,counts}=this.data;
+    if(!weekly.length)return "";
+    const rows=weekly.map((r,i)=>{
+      const num=counts[i]+picks.filter(p=>r.days.includes(weekday(p.date))&&(!r.slots.length||r.slots.includes(p.slot))
+        &&this.dishRow(p.dish).categories?.includes(r.category)).length;
+      const scope=[r.days.length===7?this.t("Mo–So","Mo–Su"):r.days.map(d=>this.weekdays[d-1]).join(" "),
+        r.slots.length?r.slots.map(k=>esc(this.getSlot(k).name)).join(", "):this.t("Alle Mahlzeiten","All meals")].join(" · ");
+      const target=r.kind==="prefer"?this.t("bevorzugt","preferred"):(r.kind==="min"?"≥ ":"≤ ")+r.target+"×";
+      const miss=r.target-num;
+      let note="",tone="";
+      if(r.kind==="max"&&miss<0){tone="warn";note=this.t(`${-miss} über dem Limit`,`${-miss} over limit`)}
+      else if(r.kind==="min"&&miss>0){tone="today";note=this.t(`Noch ${miss} offen`,`${miss} remaining`)}
+      else if(r.kind!=="prefer")note="✓ "+this.t("Erfüllt","Met");
+      return `<div class="goal"><div>${this.tag(this.category(r.category))}</div><b>${num}× / ${target}</b>
+        <small>${scope} ${note?`· <span class="${tone}">${note}</span>`:""}</small></div>`;
+    }).join("");
+    return `<details class="goals" open><summary>${this.t("Wochenziele","Weekly goals")}</summary>${rows}</details>`;
+  }
+  categoryPage(){
+    const {categories,weekly,sources}=this.cats;
+    const kinds={min:this.t("Mindestens","At least"),max:this.t("Höchstens","At most"),prefer:this.t("Bevorzugen","Prefer")};
+    return `<small>${this.t("Emoji, Name und Farbe sind frei wählbar. Die Zuordnung erfolgt unter Gerichte → Details.","Choose an emoji, a name and a color. Assign them in Dishes → Details.")}</small>
+      <div>${categories.map(c=>`<div class="catrow line" data-id="${c.id}">
+        <input aria-label="Emoji" class="cat-icon" maxlength="16" value="${esc(c.icon)}">
+        <input aria-label="Name" class="cat-name" data-id="${c.id}" maxlength="100" value="${esc(c.name)}">
+        <input type="color" aria-label="${this.t("Farbe","Color")}" class="cat-color" value="${esc(c.color)}">
+        ${btn("cat-delete",this.t("Entfernen","Remove"),c.id)}</div>`).join("")}</div>
+      ${btn("cat-new","＋ "+this.t("Kategorie","Category"),"","soft")}
+      <h3>${this.t("Wochenregeln","Weekly rules")}</h3>
+      <small>${this.t("Pro Mahlzeit zählt jede Kategorie einmal. Der Zufallsplan hält Obergrenzen ein und versucht, Mindestziele zu erreichen. Manuelle Einträge bleiben stehen.","Each category counts once per slot. Suggestions respect caps and aim for minimums. Manual entries are preserved.")}</small>
+      ${weekly.map((r,i)=>`<section class="rule-row box stack"><div class="grid">
+        <label>${this.t("Kategorie","Category")}<select class="category-select">${categories.map(c=>opt(c.id,c.name,c.id===r.category)).join("")}</select></label>
+        <label>${this.t("Regel","Rule")}<select class="kind">${Object.entries(kinds).map(([v,n])=>opt(v,n,r.kind===v)).join("")}</select></label>
+        <label class="target-label" ${r.kind==="prefer"?"hidden":""}>${this.t("Anzahl","Target")}<input class="target" type="number" min="0" max="999" step="1" value="${esc(r.target)}"></label></div>
+        <div class="flex">${this.weekdays.map((day,j)=>`<label class="check"><input type="checkbox" class="rule-day" value="${j+1}" ${checked(r.days.includes(j+1))}>${day}</label>`).join("")}</div>
+        <div><small>${this.t("Gilt für · leer bedeutet alle Mahlzeiten","Applies to · empty means all slots")}</small>
+          ${this.slotOptions("rule-slot",r.slots)}</div>
+        ${btn("cat-unrule",this.t("Regel entfernen","Remove rule"),i)}
+        </section>`).join("")}
+      ${categories.length?btn("cat-rule","＋ "+this.t("Regel","Rule"),"","soft"):""}
+      <section class="box"><h3>${this.t("Abwechslung","Variety")}</h3>
+        <small>${this.t("Kategorien aus diesen Mahlzeiten erhalten am selben Tag danach und am Folgetag weniger Gewicht. Ohne Auswahl ist die Funktion aus.","Reduce the weight of categories from these slots later that day and the following day. Leave empty to disable.")}</small>
+        ${this.slotOptions("source-slot",sources)}</section>
+      ${btn("save-categories",this.t("Kategorien und Regeln speichern","Save categories and rules"),"","primary")}`;
+  }
+  categoryAction(action,key){
+    const categories=this.all(".catrow").map(row=>({id:row.dataset.id,
+      name:row.querySelector(".cat-name").value.trim(),icon:row.querySelector(".cat-icon").value.trim(),
+      color:row.querySelector(".cat-color").value}));
+    const weekly=this.all(".rule-row").map(row=>({
+      category:row.querySelector(".category-select").value,kind:row.querySelector(".kind").value,
+      target:row.querySelector(".target").valueAsNumber,
+      days:[...row.querySelectorAll(".rule-day:checked")].map(e=>+e.value),
+      slots:[...row.querySelectorAll(".rule-slot:checked")].map(e=>e.value)
+    }));
+    const sources=this.all(".source-slot:checked").map(e=>e.value);
+    this.cats={categories,weekly,sources};
+    if(action==="cat-new")categories.push({id:id(),name:"",icon:"🍽️",color:"#008680"});
+    if(action==="cat-delete"){
+      const count=this.data.dishes.filter(d=>d.categories?.includes(key)).length;
+      if((count||weekly.some(r=>r.category===key))&&!confirm(this.t(
+        `Kategorie aus ${count} Gerichten und zugehörige Regeln beim Speichern entfernen?`,
+        `Remove this category from ${count} dishes and delete its rules on save?`)))return;
+      this.cats.categories=categories.filter(c=>c.id!==key);
+      this.cats.weekly=weekly.filter(r=>r.category!==key);
+    }
+    if(action==="cat-rule")weekly.push({category:categories[0].id,kind:"min",target:1,days:[1,2,3,4,5,6,7],slots:[]});
+    if(action==="cat-unrule")weekly.splice(+key,1);
+    if(action==="save-categories"){
+      if(weekly.some(r=>!r.days.length))throw {code:"weekdays"};
+      for(const r of weekly)if(r.kind==="prefer")r.target=0;
+      if(categories.some(c=>!c.name)||weekly.some(r=>!Number.isInteger(r.target)||r.target<0||r.target>999))throw {code:"invalid"};
+      this.filter.clear();
+      this.notice=this.t("Kategorien und Regeln gespeichert","Categories and rules saved");
+      return this.commit("categories",this.cats,"library");
+    }
+    this.render();
+    if(action==="cat-new")this.all(".cat-name").at(-1).focus();
+    if(action==="cat-rule")this.all(".category-select").at(-1).focus();
+  }
   library(){
     return `<section class="library stack">
+      ${this.admin?btn("category-page",this.t("Kategorien & Regeln","Categories & rules"),"","soft"):""}
       <div class="box">
         <label><strong>${this.t("Gerichte hinzufügen","Add dishes")}</strong>
           <small>${this.t("Ein Gericht pro Zeile. Bestehende Namen werden übersprungen.","One dish per line. Existing names are skipped.")}</small>
@@ -225,6 +399,9 @@ class OurMeals extends HTMLElement {
       <div class="flex filters"><input type="search" id="dish-search" aria-label="${this.t("Suchen","Search")}"
         placeholder="${this.t("Gericht suchen","Find dish")}" value="${esc(this.query)}">
         ${this.tab(false)}${this.tab(true)}</div>
+      ${this.data.categories.length?`<details ${this.filter.size?"open":""}><summary>${this.t("Nach Kategorien filtern","Filter by categories")}</summary>
+      <small>${this.t("Alle ausgewählten Kategorien müssen passen.","Match all selected categories.")}</small>
+      ${this.tagOptions("filter-tag",[...this.filter])}</details>`:""}
       <div id="dish-list">${this.dishList()}</div>
     </section>`;
   }
@@ -239,7 +416,8 @@ class OurMeals extends HTMLElement {
   batchCount(){return this.batchNames().length+" "+this.t("eingetragen","entered")}
   dishList(){
     const term=this.query.trim().toLowerCase();
-    const rows=this.data.dishes.filter(d=>!!d.archived===this.archived && d.name.toLowerCase().includes(term));
+    const rows=this.data.dishes.filter(d=>!!d.archived===this.archived && d.name.toLowerCase().includes(term)
+      && [...this.filter].every(key=>d.categories?.includes(key)));
     rows.sort((a,b)=>a.name.localeCompare(b.name,this.de?"de":"en"));
     return rows.map(d=>{
       const stat=this.data.stats[d.id];
@@ -248,8 +426,9 @@ class OurMeals extends HTMLElement {
         <div class="flex">${btn("dish-save",this.t("Speichern","Save"),d.id,"primary")}
         ${btn("dish-cancel",this.t("Abbrechen","Cancel"))}</div></div>`;
       return `<div class="bar line"><div><strong>${esc(d.name)}</strong>
+        ${this.tags(d.id)}${this.dishInfo(d.id)}
         <small>${stat.count?stat.count+"× · "+this.score(stat.average):this.t("Noch nicht gegessen","Not eaten yet")}</small></div>
-        <div class="flex">${btn("dish-rename",this.t("Umbenennen","Rename"),d.id)}
+        <div class="flex">${btn("dish-details","Details",d.id,"soft")}${btn("dish-rename",this.t("Umbenennen","Rename"),d.id)}
         ${btn("dish-toggle",this.archived?this.t("Wiederherstellen","Restore"):this.t("Archivieren","Archive"),d.id)}</div></div>`;
     }).join("")||`<small>${this.t("Keine Gerichte gefunden.","No dishes found.")}</small>`;
   }
@@ -263,7 +442,7 @@ class OurMeals extends HTMLElement {
         const {added,duplicate,archived}=this.data.report;
         this.notice=this.t(`${added} hinzugefügt · ${duplicate} doppelt · ${archived} bereits im Archiv`,
           `${added} added · ${duplicate} duplicates · ${archived} already archived`);
-        this.batch="";this.query="";this.archived=false;
+        this.batch="";this.query="";this.archived=false;this.filter.clear();
       }else if(action==="archive_dish"){
         this.notice=this.dish(args.id)+" · "+(args.archived?this.t("Archiviert","Archived"):this.t("Wiederhergestellt","Restored"));
       }else this.notice=this.t("Gespeichert","Saved")+" · "+this.dish(args.id);
@@ -314,6 +493,23 @@ class OurMeals extends HTMLElement {
   }
   input(el){
     const d=el.dataset;
+    if(el.classList.contains("pick")){
+      const selected=this.all(".pick:checked").map(node=>this.picks[+node.value]);
+      this.find("#preview-goals").innerHTML=this.goals(selected);
+      this.find('[data-act="accept"]').disabled=!selected.length;
+      return;
+    }
+    if(el.classList.contains("filter-tag")){
+      if(el.checked)this.filter.add(el.value);else this.filter.delete(el.value);
+      this.find("#dish-list").innerHTML=this.dishList();return;
+    }
+    if(el.classList.contains("kind")){
+      el.closest(".rule-row").querySelector(".target-label").hidden=el.value==="prefer";return;
+    }
+    if(el.classList.contains("cat-name")){
+      for(const option of this.all(".category-select option"))if(option.value===el.dataset.id)option.textContent=el.value;
+      return;
+    }
     if(el.id==="dish-names"){
       this.batch=el.value;
       this.find("#batch-count").textContent=this.batchCount();
@@ -326,9 +522,10 @@ class OurMeals extends HTMLElement {
       return;
     }
     if(el.id==="name"){
+      this.find("#dish-info").innerHTML=this.byName(el.value);
       const term=el.value.trim().toLowerCase(), matches=this.find("#matches");
       matches.innerHTML=this.data.dishes.filter(x=>!x.archived&&x.name.toLowerCase().includes(term)).slice(0,8)
-        .map(x=>btn("pick",esc(x.name)+" · "+this.score(this.data.stats[x.id].average),x.id,"suggest")).join("");
+        .map(x=>btn("pick",esc(x.name)+" · "+this.score(this.data.stats[x.id].average)+this.tags(x.id),x.id,"suggest")).join("");
       matches.hidden=!term||!matches.innerHTML;
     }else if(d.person){
       if(el.checked) this.draft.votes[d.person]=null;
@@ -366,6 +563,7 @@ class OurMeals extends HTMLElement {
   }
   async act(a,k){
     if(a==="library"){
+      this.filter=new Set();
       this.query=this.batch=this.notice="";
       this.renaming=null;this.archived=false;this.page="library";
       this.render();return;
@@ -392,6 +590,15 @@ class OurMeals extends HTMLElement {
       return this.updateLibrary("rename_dish",{id:k,name});
     }
     if(a==="dish-toggle")return this.updateLibrary("archive_dish",{id:k,archived:!this.archived});
+    if(a==="dish-details"){this.detailId=k;this.page="detail";this.render();return}
+    if(a==="save-details")return this.saveDetails();
+    if(a==="category-page"){
+      const {categories,weekly,sources}=this.data;
+      this.cats=JSON.parse(JSON.stringify({categories,weekly,sources}));
+      this.page="categoryPage";this.render();return;
+    }
+    if(a.startsWith("cat-")||a==="save-categories")return this.categoryAction(a,k);
+    if(a==="back"&&["categoryPage","detail"].includes(this.page)){this.page="library";this.render();return}
     if(a==="back"){this.page="plan";return this.load()}
     if(a==="today") return this.load(null);
     if(a==="prev"||a==="next") return this.load(dateAt(this.data.week,a==="prev"?-7:7));
@@ -405,6 +612,7 @@ class OurMeals extends HTMLElement {
       this.draft={...m,name:this.dish(m.dish),votes:{...m.votes}};
       this.page="edit";
     }else if(a==="pick"){
+      this.find("#dish-info").innerHTML=this.byName(this.dish(k));
       this.find("#name").value=this.dish(k);this.find("#matches").hidden=true;return;
     }else if(a==="star"){
       const [p,n]=k.split("|"), votes=this.draft.votes;
@@ -460,7 +668,7 @@ class Editor extends HTMLElement {
     this.shadowRoot.addEventListener("input",e=>{
       const key=e.target.name;
       if(!key)return;
-      this.config={...this.config,[key]:e.target.value};
+      this.config={...this.config,[key]:e.target.type==="checkbox"?e.target.checked:e.target.value};
       this.dispatchEvent(new CustomEvent("config-changed",{detail:{config:this.config},bubbles:true,composed:true}));
     });
   }
@@ -479,7 +687,8 @@ class Editor extends HTMLElement {
     <label>${de?"Titel":"Title"}<input name="title" value="${esc(c.title||"ourMeals")}"></label>
     <label>${de?"Sprache":"Language"}<select name="language">
     ${opt("","Home Assistant",!c.language)}${opt("de","Deutsch",c.language==="de")}${opt("en","English",c.language==="en")}</select></label>
-    <label>${de?"Sensor für Aktualisierungen":"Update sensor"}<input name="entity" value="${esc(c.entity||"sensor.ourmeals")}"></label></div>`;
+    <label>${de?"Sensor für Aktualisierungen":"Update sensor"}<input name="entity" value="${esc(c.entity||"sensor.ourmeals")}"></label>
+    <label class="check"><input type="checkbox" name="show_goals" ${checked(c.show_goals!==false)}>${de?"Wochenziele anzeigen":"Show weekly goals"}</label></div>`;
   }
 }
 customElements.define("ourmeals-editor",Editor);

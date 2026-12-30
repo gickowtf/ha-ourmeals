@@ -64,6 +64,15 @@ async def run(folder):
         assert hass.states.get("sensor.ourmeals").attributes["meals"][0]["dish"] == "Broth"
         data = await send(dict(action="archive_dish", revision=4, id=key, archived=True))
         assert data["stats"][key]["average"] == 5
+        cat = data["categories"][0]["id"]
+        rule = dict(category=cat, kind="min", target=1, days=list(range(1,8)), slots=[])
+        data = await send(dict(action="categories", revision=5, weekly=[rule],
+                               categories=data["categories"], sources=[]))
+        assert data["counts"] == [0]
+        data = await send(dict(action="dish_details", revision=6, id=key,
+                               details=dict(categories=[cat], slots=[], auto=True,
+                                            minutes=20, cents=450, recipe="", notes="")))
+        assert data["counts"] == [1] and data["stats"][key]["average"] == 5
         print("WebSocket smoke test passed")
         assert await manager.async_unload(entry.entry_id)
     finally:

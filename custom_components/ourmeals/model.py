@@ -1,13 +1,15 @@
 """Household rules and deterministic validation, independent of Home Assistant."""
 
 from datetime import date, time
-from random import choices
+import re
 from statistics import mean
 from unicodedata import normalize
+from urllib.parse import urlsplit
 from uuid import uuid4
 
-VERSION = 1
+VERSION = 2
 DEFAULTS = {"taste": 60, "variety": 40, "pause": 7}
+DETAILS = {"categories", "slots", "auto", "minutes", "cents", "recipe", "notes"}
 
 
 class Invalid(ValueError):
@@ -30,6 +32,28 @@ def label(value):
     return name
 
 
+def upgrade(data, german):
+    """Upgrade a v1 backup or database in memory without touching household IDs."""
+    check(data["version"] in (1, VERSION), "version")
+    if data["version"] == VERSION:
+        return data
+    labels = [
+        ("Gesund", "Healthy", "🥗", "#398450"),
+        ("High Protein", "High Protein", "💪", "#8053b8"),
+        ("Fast Food", "Fast food", "🍔", "#ce5a34"),
+        ("Nudeln", "Pasta", "🍝", "#ca8b21"),
+        ("Fisch", "Fish", "🐟", "#187db8"),
+        ("Vegetarisch", "Vegetarian", "🌱", "#168477"),
+        ("Schnell", "Quick", "⚡", "#d17700"),
+        ("Süßspeise", "Sweet dish", "🥞", "#be4979"),
+    ]
+    data.update(version=VERSION, weekly=[], categories=[
+        dict(id=uid(), name=de if german else en, icon=icon, color=color)
+        for de, en, icon, color in labels
+    ], sources=[s["id"] for s in data["slots"] if s["name"].casefold() == "kindergarten"])
+    return data
+
+
 def initial(names, german):
     people = [{"id": uid(), "name": label(n)} for n in names]
     slots = []
@@ -40,8 +64,8 @@ def initial(names, german):
     ]:
         slots.append(dict(id=uid(), name=name, time=at, days=days, auto=auto,
                           rate=True, people=[]))
-    return dict(version=VERSION, people=people, slots=slots, dishes=[], meals=[],
-                rules=DEFAULTS.copy())
+    return upgrade(dict(version=1, people=people, slots=slots, dishes=[], meals=[],
+                        rules=DEFAULTS.copy()), german)
 
 
 def day(value):
@@ -66,17 +90,54 @@ def index(rows, named=True):
     return result
 
 
+def references(values, allowed):
+    check(isinstance(values, list) and all(isinstance(v, str) for v in values))
+    check(len(set(values)) == len(values) and set(values) <= allowed.keys(), "reference")
+
+
+def validate_details(dish, categories, slots):
+    check(set(dish) <= {"id", "name", "archived"} | DETAILS)
+    for key in ("auto", "archived"):
+        check(type(dish.get(key, False)) is bool)
+    references(dish.get("categories", []), categories)
+    references(dish.get("slots", []), slots)
+    for key, low, high in (("minutes", 1, 10080), ("cents", 0, 9999999)):
+        value = dish.get(key)
+        check(value is None or (type(value) is int and low <= value <= high), "number")
+    notes, url = dish.get("notes", ""), dish.get("recipe", "")
+    check(isinstance(notes, str) and len(notes) <= 2000)
+    check(isinstance(url, str) and len(url) <= 2048)
+    if url:
+        parts = urlsplit(url)
+        check(parts.scheme in ("https", "http") and parts.hostname and not parts.username
+              and not re.search(r"[\s\\\x00-\x1f]", url), "recipe")
+
+
 def validate(data, today):
-    check(set(data) == {"version", "people", "slots", "dishes", "meals", "rules"})
+    check(set(data) == {"version", "people", "slots", "dishes", "meals", "rules",
+                        "weekly", "categories", "sources"})
     check(data["version"] == VERSION, "version")
     people, slots, dishes = [index(data[k]) for k in ("people", "slots", "dishes")]
     check(people and slots)
     for row in people.values():
         check(set(row) == {"id", "name"})
-    # Legacy dishes have no archive flag and remain active.
+    categories = index(data["categories"])
+    references(data["sources"], slots)
+    for cat in categories.values():
+        check(set(cat) == {"id", "name", "icon", "color"})
+        check(isinstance(cat["icon"], str) and len(cat["icon"]) <= 16)
+        check(re.fullmatch(r"#[a-fA-F0-9]{6}", cat["color"]))
+    check(isinstance(data["weekly"], list) and len(data["weekly"]) <= 100)
+    for rule in data["weekly"]:
+        check(set(rule) == {"category", "kind", "target", "days", "slots"})
+        check(rule["category"] in categories and rule["kind"] in ("min", "max", "prefer"))
+        check(type(rule["target"]) is int and 0 <= rule["target"] <= 999)
+        references(rule["slots"], slots)
+        days = rule["days"]
+        check(isinstance(days, list) and days and len(set(days)) == len(days)
+              and all(type(d) is int and 1 <= d <= 7 for d in days))
     for dish in dishes.values():
-        check(set(dish) <= {"id", "name", "archived"})
-        check(type(dish.get("archived", False)) is bool)
+        validate_details(dish, categories, slots)
     for s in slots.values():
         check(set(s) == {"id", "name", "days", "time", "auto", "rate", "people"})
         check(type(s["auto"]) is bool and type(s["rate"]) is bool)
@@ -132,7 +193,18 @@ def edit(data, cmd, today):
     action = cmd["action"]
     if action == "add_dishes":
         return add_dishes(data, cmd["names"])
-    if action in ("rename_dish", "archive_dish"):
+    if action == "dish_details":
+        dish = index(data["dishes"])[cmd["id"]]
+        check(set(cmd["details"]) == DETAILS)
+        dish.update(cmd["details"])
+    elif action == "categories":
+        keep = index(cmd["categories"])
+        for dish in data["dishes"]:
+            if "categories" in dish:
+                dish["categories"] = [c for c in dish["categories"] if c in keep]
+        for key in ("categories", "weekly", "sources"):
+            data[key] = cmd[key]
+    elif action in ("rename_dish", "archive_dish"):
         dish = index(data["dishes"])[cmd["id"]]
         if action == "rename_dish":
             dish["name"] = label(cmd["name"])
@@ -170,16 +242,6 @@ def edit(data, cmd, today):
             old.update(item)
         else:
             data["meals"].append(item)
-    elif action == "accept":
-        for item in cmd["items"]:
-            slot = index(data["slots"])[item["slot"]]
-            check(slot["auto"] and day(item["date"]) >= today)
-            check(not any(m["date"] == item["date"] and m["slot"] == slot["id"]
-                          for m in data["meals"]), "conflict")
-            edit(data, dict(action="save", date=item["date"], slot=slot["id"],
-                            name=index(data["dishes"])[item["dish"]]["name"],
-                            status="planned", votes=dict.fromkeys(
-                                slot["people"] or index(data["people"]))), today)
     else:
         raise Invalid("invalid")
 
@@ -209,49 +271,3 @@ def stats(data):
         if values:
             row["average"] = mean(values)
     return result
-
-
-def suggest(data, week, today):
-    """Sample without replacement, respecting existing plans and nearby dates."""
-    from datetime import timedelta
-
-    rules = data["rules"]
-    history = stats(data)
-    meals = data["meals"]
-    occupied = {(m["date"], m["slot"]) for m in meals}
-    dates = {key: [] for key in history}
-    used = {d["id"] for d in data["dishes"] if d.get("archived")}
-    for meal in meals:
-        if meal["status"] != "cancelled":
-            when = day(meal["date"])
-            dates[meal["dish"]].append(when)
-            if 0 <= (when - week).days < 7:
-                used.add(meal["dish"])
-    picks = []
-    for offset in range(7):
-        when = week + timedelta(days=offset)
-        for slot in sorted(data["slots"], key=lambda s: s["time"]):
-            if (when < today or not slot["auto"] or when.isoweekday() not in slot["days"]
-                    or (when.isoformat(), slot["id"]) in occupied):
-                continue
-            candidates, weights = [], []
-            for key, row in history.items():
-                if key in used:
-                    continue
-                gap = min((abs((when - d).days) for d in dates[key]), default=999)
-                if gap < rules["pause"]:
-                    continue
-                scores = [p["average"] for pid, p in row["people"].items()
-                          if (not slot["people"] or pid in slot["people"])
-                          and p["average"] is not None]
-                score = mean(scores) if scores else None
-                weight = rules["taste"] * ((score or 3) / 5) ** 2
-                weight += rules["variety"] * min(gap / 28, 1)
-                candidates.append(dict(date=when.isoformat(), slot=slot["id"],
-                                       dish=key, average=score, last=row["last"]))
-                weights.append(max(weight, 0.01))
-            if candidates:
-                choice = choices(candidates, weights=weights, k=1)[0]
-                picks.append(choice)
-                used.add(choice["dish"])
-    return picks

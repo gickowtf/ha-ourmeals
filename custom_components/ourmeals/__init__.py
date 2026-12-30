@@ -62,7 +62,7 @@ async def handle_request(hass, connection, msg):
     cmd = msg["command"]
     action = cmd.get("action")
     if action not in ("view", "suggest", "settings", "export", "import", "save", "accept",
-                      "add_dishes", "rename_dish", "archive_dish"):
+                      "add_dishes", "rename_dish", "archive_dish", "dish_details", "categories"):
         connection.send_error(msg["id"], "invalid", "Unknown action")
         return
     entry = hass.data.get(DOMAIN)
@@ -73,7 +73,7 @@ async def handle_request(hass, connection, msg):
     entity = er.async_get(hass).async_get_entity_id("sensor", DOMAIN, entry.entry_id)
     write = action not in ("view", "suggest", "export")
     if not user.is_admin and (
-        action in ("settings", "import", "export") or not entity
+        action in ("settings", "import", "export", "categories") or not entity
         or not user.permissions.check_entity(entity, POLICY_READ)
         or (write and not user.permissions.check_entity(entity, POLICY_CONTROL))
     ):
