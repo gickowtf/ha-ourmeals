@@ -32,6 +32,24 @@ Bis zu 1.000 Namen mit je 100 Zeichen pro Vorgang. Leere Zeilen, doppelte Namen 
 
 Zur Verwaltung sind dieselben Steuerrechte wie für das Planen nötig. Nach einem Update Home Assistant neu starten und das Dashboard neu laden. Die Integration liefert ihr eigenes Logo für Home Assistant ab 2026.3 mit. Die Karte lädt das Logo direkt.
 
+### Kategorien, Gerichtedetails und Wochenziele
+
+1. Als Administrator unter **Gerichte → Kategorien & Regeln** die acht Beispielkategorien anpassen oder eigene mit Emoji, Farbe und Namen anlegen. Regeln sind anfangs leer. Kategoriezuordnungen und Regeln werden beim Entfernen einer verwendeten Kategorie nach Bestätigung mit entfernt. Die Gerichte und ihre Bewertungen bleiben erhalten.
+2. Unter **Gerichte → Details** pro Gericht beliebig viele Kategorien wählen. Hier lassen sich auch Zubereitungszeit in Minuten, geschätzte Gesamtkosten in Euro, Rezeptlink (HTTP oder HTTPS), Notizen und die Freigabe zur Zufallsplanung eintragen. Sind keine geeigneten Mahlzeiten ausgewählt, ist das Gericht für alle freigegebenen Mahlzeiten geeignet. Die manuelle Planung bleibt frei.
+3. Unter **Gerichte → Kategorien & Regeln → ＋ Regel** Kategorie, Ziel, Wochentage und Mahlzeiten wählen. Ohne ausgewählte Mahlzeiten gilt die Regel für alle. Speichern. Die Wochenübersicht erscheint unter dem Plan und lässt sich im Karteneditor ausblenden.
+
+| Beispiel | Einstellung | Wirkung |
+|---|---|---|
+| Fast Food | Höchstens 1, Abendessen | Nach dem ersten Fast-Food-Abend wird kein weiterer vorgeschlagen. |
+| High Protein | Mindestens 3, Mittagessen und Abendessen | Der Planer bevorzugt Gerichte, die noch offene Ziele erfüllen. |
+| Schnell | Bevorzugen, Montag bis Freitag | Passende Gerichte haben unter der Woche das dreifache Auswahlgewicht. |
+
+Die Wochenziele berücksichtigen geplante und gegessene Einträge von Montag bis Sonntag. Ausgefallene Einträge zählen nicht. Pro Datum und Mahlzeit zählt jede Kategorie einmal, auch wenn zwei Personen verschiedene Nudelgerichte essen. Ein Gericht kann mehrere Ziele erfüllen. Die Vorschau zeigt live die Folgen der angehakten Vorschläge. Kategorien beziehen sich immer auf die aktuelle Zuordnung, auch in früheren Wochen.
+
+Bei **Abwechslung** lässt sich z. B. der Kindergarten auswählen. Kommt eine Kategorie dort am Vortag oder früher am selben Tag im vorhandenen Plan vor, sinkt das Auswahlgewicht auf ein Viertel. Ein vorhandener Eintrag namens „Kindergarten“ ist anfangs vorausgewählt. Ohne Auswahl ist diese Funktion aus. Die Kategorien werden vom Haushalt vergeben.
+
+Der Planer prüft zuerst Obergrenzen und die Eignung der Gerichte. Er sucht dann nach Vorschlägen, die möglichst viele offene Mindestziele abdecken. Er probiert mehrere Kombinationen aus und bevorzugt einen Plan mit weniger offenen Zielen. Er garantiert keine optimale Lösung. Manuell eingeplante Gerichte bleiben auch bei Überschreitungen stehen. Noch offene Mindestziele und überschrittene Grenzen sind in der Wochenübersicht zu sehen.
+
 ### Am Familientisch
 
 - **＋ Gericht** legt einen Eintrag an. Beim Speichern merkt sich ourMeals den Namen. Beim nächsten Mal reicht ein Teil davon, etwa „Spag“. Großschreibung und zusätzliche Leerzeichen erzeugen kein zweites Gericht.
@@ -71,6 +89,14 @@ The household is stored in `ourmeals.sqlite3` in the HA configuration directory 
 
 Open **Dishes** and paste one name per line. **Add** appends up to 1,000 dishes at once, with up to 100 characters per name. Existing, repeated and archived names are skipped. The planner and ratings are preserved. **Rename** updates all weeks while retaining history. **Archive** hides a dish from autocomplete and automatic planning. Choose **Archive → Restore** to use it again. Managing dishes requires the same control permission as planning.
 
+### Categories and planning
+
+Admins can edit categories, colors, emoji and weekly rules via **Dishes → Categories & rules**. Assign one or more categories under **Dishes → Details**, along with optional preparation time, estimated cost in euros, a recipe URL, notes, automatic planning eligibility and meal slots. With no slots selected, the dish can appear in any enabled slot. The library filters by all selected categories together.
+
+Each category counts once per date and meal slot, across planned and eaten dishes. Cancelled entries are excluded. Rules can be scoped to weekdays and meal slots. Suggestions respect maximums and try to reach minimums. A matching preference triples the selection weight. **Variety** reduces the weight to one quarter for categories already scheduled in selected slots earlier today or the previous day. Manual plans remain unrestricted. The weekly summary and preview show any unmet targets. Turn off **Show weekly goals** in the card editor to hide the summary on the plan.
+
+Version 0.2.0 automatically upgrades older household data and supports imports from 0.1.x. Export a backup before updating if you may want to roll back. New backups use version 2 and cannot be opened in 0.1.x.
+
 ### Optional YAML
 
 ```yaml
@@ -78,6 +104,7 @@ type: custom:ourmeals-card
 title: ourMeals
 language: de
 entity: sensor.ourmeals
+show_goals: true
 ```
 
 Omit `language` to follow the Home Assistant UI. The default names of the initial slots follow the server language and are editable.

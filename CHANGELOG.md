@@ -1,3 +1,12 @@
+## ourMeals 0.2.0
+
+- **Gerichte → Details** bietet Mehrfachkategorien, Zubereitungszeit, Kosten, Rezeptlink, Notizen und passende Mahlzeiten für den Zufallsplan.
+- **Gerichte → Kategorien & Regeln** enthält acht anpassbare Startkategorien, frei wählbare Symbole und Farben sowie Regeln für bestimmte Wochentage und Mahlzeiten.
+- Vorschläge halten Höchstwerte ein und berücksichtigen Mindestziele, Präferenzen und den vorhandenen Kindergartenplan. Die Vorschau berechnet die Wochenziele bei jeder Auswahl neu.
+- Vor einem möglichen Rückwechsel auf 0.1.x eine Sicherung mit der alten Version anlegen. Das Update übernimmt vorhandene Daten automatisch. Nach dem Update Home Assistant neu starten und das Dashboard neu laden.
+
+**English** · Multi-category dishes, optional recipe details and scoped weekly rules. The planner respects caps and prioritizes open goals. The live preview includes the selected suggestions. Back up before upgrading for rollback. Existing data migrates automatically.
+
 ## ourMeals 0.1.1
 
 - **Gerichte** in der Karte öffnet die durchsuchbare Gerichteverwaltung. Einzelne Namen oder bis zu 1.000 Zeilen auf einmal ergänzen, ohne den Haushalt zu ersetzen.
