@@ -4,6 +4,7 @@ import asyncio
 from pathlib import Path
 import shutil
 import tempfile
+from types import SimpleNamespace
 
 from homeassistant import bootstrap, runner
 from homeassistant.config_entries import SOURCE_USER
@@ -35,6 +36,27 @@ async def run(folder):
         print("Plan sensor", entity, flush=True)
         assert entity is not None and entity.state == "1"
         assert (home / "ourmeals.sqlite3").is_file()
+        from custom_components.ourmeals import handle_request
+
+        async def send(command):
+            result = asyncio.get_running_loop().create_future()
+            connection = SimpleNamespace(
+                user=SimpleNamespace(is_admin=True),
+                send_result=lambda _, value: result.set_result(value),
+                send_error=lambda _, code, text: result.set_exception(ValueError(code, text)),
+            )
+            handle_request(hass, connection, {"type": "ourmeals/request", "id": 1,
+                                             "command": command})
+            return await asyncio.wait_for(result, 10)
+
+        data = await send({"action": "view"})
+        await send(dict(action="save", name="Soup", date=data["today"],
+                        revision=data["revision"], slot=data["slots"][-1]["id"],
+                        votes={data["people"][0]["id"]: 5}, status="eaten"))
+        await hass.async_block_till_done()
+        entity = hass.states.get("sensor.ourmeals")
+        assert entity.state == "2" and entity.attributes["meals"][0]["dish"] == "Soup"
+        print("WebSocket smoke test passed")
         assert await manager.async_unload(entry.entry_id)
     finally:
         await hass.async_stop()

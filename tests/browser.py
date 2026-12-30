@@ -1,6 +1,7 @@
 """Exercise the actual card against a temporary store and a simulated HA transport."""
 
 from pathlib import Path
+from shutil import which
 from tempfile import TemporaryDirectory
 
 from playwright.sync_api import sync_playwright
@@ -67,7 +68,7 @@ if __name__ == "__main__":
     with TemporaryDirectory() as tmp, sync_playwright() as pw:
         store = Store(Path(tmp) / "browser.sqlite3")
         store.request({"action": "view"}, TODAY, (["Ada", "Bo"], True))
-        browser = pw.chromium.launch()
+        browser = pw.chromium.launch(channel='chrome' if which('google-chrome') else None)
         try:
             smoke(browser.new_page(), store)
         finally:

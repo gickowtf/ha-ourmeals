@@ -12,7 +12,7 @@ const opt = (v, text, sel) => `<option value="${esc(v)}" ${sel?"selected":""}>${
 const btn = (act, text, data="", cls="") =>
   `<button type="button" class="${cls}" data-act="${act}" data-key="${esc(data)}">${text}</button>`;
 const css = `
-:host{display:block;color:var(--primary-text-color);--sub:var(--secondary-text-color,#657681);
+:host{display:block;scroll-margin-top:70px;color:var(--primary-text-color);--sub:var(--secondary-text-color,#657681);
 --line:var(--divider-color,#8884);--accent:var(--primary-color,#007baa);--wash:color-mix(in srgb,var(--accent) 12%,transparent)}
 *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
 ha-card{display:block;padding:16px;container-type:inline-size}
@@ -50,7 +50,10 @@ class OurMeals extends HTMLElement {
     this.main=this.shadowRoot.querySelector("main");
     this.main.addEventListener("click", e=>{
       const b=e.target.closest("button");
-      if(b && !this.busy) this.act(b.dataset.act,b.dataset.key).catch(err=>this.error(err));
+      if(b && !this.busy) this.act(b.dataset.act,b.dataset.key).then(()=>{
+        if(["add","edit","stats","settings","suggest","back","eaten","planned","cancelled","accept","apply"].includes(b.dataset.act)
+          && this.getBoundingClientRect().top<0) this.scrollIntoView({block:"start"});
+      }).catch(err=>this.error(err));
     });
     this.main.addEventListener("input", e=>this.input(e.target));
     this.page="plan";
@@ -212,7 +215,7 @@ class OurMeals extends HTMLElement {
   settings(){
     const {people,slots,rules}=this.form;
     const days=this.de?["Mo","Di","Mi","Do","Fr","Sa","So"]:["Mo","Tu","We","Th","Fr","Sa","Su"];
-    const toggle=(key,val,text)=>`<label class="check"><input type="checkbox" data-prop="${key}" ${checked(val)}>${esc(text)}</label>`;
+    const toggle=(key,val,text)=>`<label class="check"><input type="checkbox" data-prop="${key}" ${checked(val)}><span>${esc(text)}</span></label>`;
     return `<h3>${this.t("Haushalt","Household")}</h3>
       ${people.map(p=>`<div class="grid"><input aria-label="Name" maxlength="100" data-name="${p.id}" value="${esc(p.name)}">
       ${btn("remove-person",this.t("Entfernen","Remove"),p.id)}</div>`).join("")}
@@ -266,6 +269,7 @@ class OurMeals extends HTMLElement {
       this.render();
     }else if(d.name){
       this.form.people.find(p=>p.id===d.name).name=el.value;
+      for(const field of this.all(`[data-prop="p${d.name}"]`))field.nextElementSibling.textContent=el.value;
     }else if(d.rule){
       this.form.rules[d.rule]=el.valueAsNumber;
     }else if(d.prop){

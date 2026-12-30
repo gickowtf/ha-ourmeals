@@ -1,0 +1,65 @@
+# ourMeals
+
+A local meal planner for Home Assistant. Plan several dishes for one meal, choose who shares each dish, and record individual ratings from a single family screen.
+
+[Deutsch](#einrichtung) · [English](#installation) · [Releases](https://github.com/gickowtf/ha-ourmeals/releases)
+
+## Einrichtung
+
+1. In HACS unter **Benutzerdefinierte Repositories** die URL `https://github.com/gickowtf/ha-ourmeals` mit dem Typ **Integration** hinzufügen. Anschließend **ourMeals** herunterladen.
+2. Home Assistant neu starten. Unter **Einstellungen → Geräte & Dienste → Integration hinzufügen** nach **ourMeals** suchen.
+3. Die Namen aller Haushaltsmitglieder durch Kommas getrennt eingeben. Eigene Home-Assistant-Konten sind für die Abstimmung nicht erforderlich.
+4. Die Dashboard-Seite neu laden und über **Karte hinzufügen** die Karte **ourMeals** auswählen. Sie wird als Modul geladen. Keine zusätzliche Dashboard-Ressource eintragen.
+5. Als Administrator in der Karte unter **Einstellungen** Wochentage, Uhrzeiten, Standardteilnehmer, Bewertungen und Zufallsplanung je Mahlzeit festlegen. Ohne Vorauswahl sind alle dabei. Zum Schluss die Einstellungen speichern.
+
+Alternativ den Inhalt von `ourmeals.zip` in das Verzeichnis `config/custom_components/ourmeals/` entpacken. Die Datei `manifest.json` muss direkt darin liegen. Weiter mit Schritt 2.
+
+### Am Familientisch
+
+- **＋ Gericht** legt einen Eintrag an. Beim Speichern merkt sich ourMeals den Namen. Beim nächsten Mal reicht ein Teil davon, etwa „Spag“. Großschreibung und zusätzliche Leerzeichen erzeugen kein zweites Gericht.
+- Für verschiedene Teller beim selben Abendessen **＋ Gericht** mehrfach verwenden. Die Haken gelten pro Gericht. Wer auch Nachtisch isst, kann bei beiden Gerichten dabei sein.
+- **Plan speichern** merkt ein Essen vor. Über das Gericht lassen sich Datum, Mahlzeit, Name und Teilnehmer ändern. **Ausgefallen** lässt den Eintrag sichtbar und blockiert Zufallsvorschläge für diesen Termin.
+- **Als gegessen speichern** zählt das Gericht einmal. Anwesende ohne Sterne zählen als Teilnehmer. Erneutes Tippen auf denselben Stern löscht eine Wertung. Bei einem korrigierten Ergebnis bleibt die Anzahl gleich.
+- Vor der Änderung von Gericht oder Datum eines bestätigten Essens die Bestätigung zurücknehmen. Dabei gehen die Sterne dieses Eintrags verloren. Einträge mit Historie schützen verwendete Personen und Mahlzeiten vor dem Löschen. Umbenennen ändert auch die Anzeige alter Einträge.
+
+### Wie die Vorschläge zustande kommen
+
+Die Statistik berechnet für jedes Gericht zunächst den persönlichen Mittelwert. Aus diesen Werten entsteht die Familienwertung. Wer öfter abstimmt, hat damit dasselbe Gewicht wie andere Personen. Fehlende Sterne werden ausgelassen.
+
+**Freie Mahlzeiten füllen** berücksichtigt leere, freigeschaltete Termine ab heute in der angezeigten Woche. Pro Woche erscheint jedes vorgeschlagene Gericht höchstens einmal. Der Mindestabstand gilt zu geplanten und gegessenen Gerichten vor und nach dem Termin. Bei sieben Tagen Abstand ist das nächste Wochenende am selben Wochentag wieder möglich.
+
+Die Auswahl wird ausgelost. Die relative Gewichtung ergibt sich aus der quadrierten Gruppenwertung geteilt durch 25 und dem zeitlichen Abstand zum nächsten Vorkommen, der bei 28 Tagen den Maximalwert erreicht. Beide Anteile haben getrennt einstellbare Gewichte von 0 bis 100. Unbewertete Gerichte starten mit einem neutralen Rechenwert von 3. In der Vorschau stehen die tatsächliche Gruppenwertung und das letzte Essensdatum. Nur ausgewählte Vorschläge werden übernommen. Wenn Gerichte fehlen, bleiben Felder frei.
+
+### Daten und Zugriffsrechte
+
+- Ein Haushalt pro Installation. Die Daten liegen in `ourmeals.sqlite3` im Home-Assistant-Konfigurationsverzeichnis. Die Integration speichert den Haushalt als versioniertes JSON-Dokument in einer SQLite-Transaktion. Die Datei bleibt beim Entfernen der Integration erhalten. Bei der erneuten Einrichtung wird der vorhandene Haushalt geladen.
+- Administratoren können die gespeicherten Daten in den Karteneinstellungen als JSON exportieren und wiederherstellen. Der Import ersetzt nach Bestätigung den gesamten Haushalt. Vorher sichern. Sicherungen enthalten Namen und persönliche Bewertungen. Der Import über die Karte ist auf 5 MB begrenzt.
+- Die Leserechte am Plan-Sensor geben Zugriff auf den gemeinsamen Wochenplan und die Bewertungen. Änderungen erfordern zusätzlich Steuerrechte. Die Verwaltung des Haushalts und der Datensicherung ist Administratoren vorbehalten.
+- Der Sensor `sensor.ourmeals` liefert die Revision. Seine Attribute `date`, `meals` und `pending` enthalten das lokale Datum, heutige Gerichte und die Zahl der noch geplanten Gerichte. Der Recorder kann diese Attribute speichern. Der Sensor muss für eingeschränkte Benutzer aktiviert sein.
+- Wenn ein anderes Gerät während der Bearbeitung speichert, die Ansicht über **Zurück** neu laden und die Änderung wiederholen.
+
+## Installation
+
+1. Add `https://github.com/gickowtf/ha-ourmeals` to HACS as a custom **Integration** repository. Download ourMeals and restart Home Assistant. For manual installation, extract the release ZIP directly into `config/custom_components/ourmeals/`.
+2. Go to **Settings → Devices & services → Add integration → ourMeals** and enter comma-separated household names.
+3. Reload the dashboard and select **ourMeals** in the card picker. The integration loads the frontend module automatically. The visual card editor supports title, language and the update sensor. If the entity was renamed, select its actual ID.
+4. Open **Settings** inside the card as an administrator to configure members, meal times, weekdays, default participants, rating options and planning weights.
+
+Add multiple dishes per meal using **＋ Dish**. Each dish has independent attendees and optional stars. Mark it eaten once and edit ratings later. The family average gives each person's average equal weight. Review suggestions before applying them. Existing entries are preserved.
+
+The household is stored in `ourmeals.sqlite3` in the HA configuration directory and survives removal. Anyone with sensor read access can view the shared plan and ratings. Editing requires control permission. Admins can export personal data or replace all data from a backup. Export before importing. Imports are limited to 5 MB.
+
+### Optional YAML
+
+```yaml
+type: custom:ourmeals-card
+title: ourMeals
+language: de
+entity: sensor.ourmeals
+```
+
+Omit `language` to follow the Home Assistant UI. The default names of the initial slots follow the server language and are editable.
+
+## Development
+
+Run `python -m unittest discover -s tests -v` and `node --check custom_components/ourmeals/www/ourmeals-card.js`. For the browser test, install Playwright and Chromium, then run `python tests/browser.py`. CI also loads the integration in a clean Home Assistant container. Release commits use the exact subject `Release ourMeals X.Y.Z` and must match the manifest version.
