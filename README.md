@@ -24,6 +24,8 @@ Oben auf der Karte wechselst du direkt zwischen **Heute**, **Heute + Morgen** un
 | Heute + Morgen | `today_tomorrow` | Zwei aufeinanderfolgende Tage, auch von Sonntag auf Montag. |
 | Nur heute | `today` | Nur der aktuelle Tag in der Zeitzone von Home Assistant. |
 
+Auf breiten Karten ab 880 Pixeln Innenbreite nutzt **Woche** automatisch zwei Kopfzeilen. Uhrzeit und Mahlzeit stehen neben den Gerichten. Auch auf dem Tablet bleiben die Namen und die Griffe zum Verschieben sichtbar. Über **Karteneditor → Kompakte Woche auf breiten Karten** kannst du für jede Karte zum bisherigen Layout zurückkehren (`compact_week: false`). Für einen reinen Wochenplan auf dem Wanddisplay kannst du die Wochenziele unter dem Plan ausblenden (`show_goals: false`). Viele Einträge oder lange Namen dürfen weiterhin umbrechen.
+
 Die Tagesansichten folgen dem lokalen Tageswechsel. Beim Wechsel zu **Woche** öffnet sich die aktuelle Woche. Wenn du vor- oder zurückblätterst, bleibt die gewählte Woche stehen. Mit **Diese Woche** kehrst du zur automatischen Anzeige zurück.
 
 Ein **✓** vor dem Gericht bedeutet, dass es als gegessen bestätigt wurde. **↻** kennzeichnet ein Ritual. Die farbig umrahmten Emojis zeigen die Kategorien. Essen nur einzelne Personen mit, stehen ihre Namen beim Gericht. Tippe auf das Gericht, um Kategorienamen zu lesen oder Sterne zu vergeben.
@@ -159,6 +161,8 @@ Each category counts once per date and meal slot, across planned and eaten dishe
 
 ### Card views and weekly rituals
 
+At a card content width of 880 pixels or more, the weekly plan uses two toolbar rows and places meal times alongside dishes. Disable **Compact week on wide cards** in the card editor to restore the previous layout. Long entries wrap as needed. Hide goal summaries with `show_goals: false` if space is limited.
+
 Switch between **Today**, **Today + tomorrow** and **Week** directly on the card. Reloading the card restores the **Card editor → Default view** setting (`today`, `today_tomorrow` or `week`, the default). Day views follow Home Assistant's local date across week and year boundaries. Switching to week view opens the current week.
 
 Suggestions fill only visible, enabled, empty slots from today onwards. Apply the selection to save it. Weekly targets and limits include meals on hidden days. On Sundays, the two-day preview shows separate totals for each week. Repeat intervals still apply across the week boundary.
@@ -175,6 +179,7 @@ Export a backup before updating to 0.6.0 for rollback. Existing data and older b
 type: custom:ourmeals-card
 title: ourMeals
 view: week
+compact_week: true
 language: de
 entity: sensor.ourmeals
 show_goals: true

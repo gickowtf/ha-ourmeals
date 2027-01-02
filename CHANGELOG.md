@@ -1,3 +1,11 @@
+## ourMeals 0.6.1
+
+- Die Wochenansicht nutzt auf breiten Karten automatisch zwei Kopfzeilen. Mahlzeiten und Uhrzeiten stehen neben den Gerichten. Mehrere Gerichte teilen sich eine Zeile, wenn der Platz reicht.
+- Im Karteneditor lässt sich **Kompakte Woche auf breiten Karten** pro Karte deaktivieren. Die Tagesansichten und das Layout auf schmalen Karten bleiben erhalten.
+- Nach dem Update Home Assistant neu starten und das Dashboard neu laden. Das Datenformat bleibt unverändert.
+
+**English** · Wide cards automatically use a compact week layout with two toolbar rows and inline meal times. Disable **Compact week on wide cards** in the editor to use the previous layout. Restart Home Assistant and reload the dashboard after updating.
+
 ## ourMeals 0.6.0
 
 - Geplante Gerichte mit der Maus oder am Griff **⠿** auf eine andere Mahlzeit ziehen. Teilnehmer bleiben erhalten.

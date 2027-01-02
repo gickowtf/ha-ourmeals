@@ -148,7 +148,7 @@ textarea{resize:vertical;display:block;width:100%;margin:7px 0;font:inherit;font
 }
 @container(min-width:1080px){
   .week-board{grid-template-columns:1fr 340px 1fr}
-  .week-board .week-days{min-height:clamp(430px,calc(100dvh - 235px),680px)}
+  .week-board .week-days:has(.day:nth-child(7)){min-height:clamp(430px,calc(100dvh - 235px),680px)}
 }
 `;
 
