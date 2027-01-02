@@ -50,12 +50,13 @@ class Store:
             if action == "export":
                 return data
             view = cmd.get("view", "week")
-            check(view in ("week", "today", "today_tomorrow"))
+            lengths = {"week": 7, "today": 1, "today_tomorrow": 2, "five_days": 5}
+            check(view in lengths)
             week = day(cmd.get("week", today.isoformat())) if view == "week" else today
             week -= timedelta(days=week.weekday())
             check(1900 <= week.year <= 9998)
             start = week if view == "week" else today
-            length = {"week": 7, "today": 1, "today_tomorrow": 2}[view]
+            length = lengths[view]
             visible = [start + timedelta(days=i) for i in range(length)]
             weeks = sorted({d - timedelta(days=d.weekday()) for d in visible})
             report = None

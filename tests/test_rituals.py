@@ -68,6 +68,29 @@ class RitualTests(unittest.TestCase):
         self.call("accept", now=monday, view="today", items=today)
         self.assertEqual([m["date"] for m in self.call("export")["meals"]], ["2024-01-01"])
 
+    def test_rolling_five_days(self):
+        view = "five_days"
+        self.schedule(self.ritual)
+        self.call("add_dishes", names=["Soup", "Pie", "Rice", "Salad", "Pasta", "Stew"])
+        self.save(name="Pizza", date="2024-01-05")
+        self.save(name="Pizza", date="2023-12-30")
+        data = self.call(view=view, week="2023-12-18")
+        self.assertEqual([m["date"] for m in data["meals"]], [str(SUNDAY)])
+        self.assertIsNotNone(data["next_counts"])
+        picks = self.call("suggest", view=view)
+        self.assertEqual([p["date"] for p in picks],
+                         [str(SUNDAY+timedelta(days=i)) for i in range(5)])
+        self.assertEqual(len({p["dish"] for p in picks}), 5)
+        with self.assertRaisesRegex(Invalid, "conflict"):
+            self.call("accept", view=view, items=picks+[dict(picks[0], date="2024-01-05")])
+        self.assertEqual(len(self.call("export")["meals"]), 2)
+        self.call("accept", view=view, items=picks)
+        self.assertEqual(len(self.v["meals"]), 6)
+        monday = self.call(view=view, now=SUNDAY+timedelta(days=1))
+        self.assertIsNone(monday["next_counts"])
+        self.assertEqual({m["date"] for m in monday["meals"]},
+                         {str(SUNDAY+timedelta(days=i)) for i in range(1, 6)})
+
     def test_sunday_monday_ritual_and_pause(self):
         self.schedule(self.ritual)
         view = "today_tomorrow"

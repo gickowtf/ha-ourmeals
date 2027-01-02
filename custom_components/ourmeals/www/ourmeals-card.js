@@ -29,7 +29,7 @@ label{display:block}.flex,.bar,.person,.check{display:flex;align-items:center;ga
 .check{min-height:42px}.bar,.person{justify-content:space-between}
 .stack{display:grid;gap:12px}.bar{gap:4px}.line{padding:10px 0;border-bottom:1px solid var(--line)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:7px}
-.views{display:grid;grid-template-columns:1fr 1.65fr 1fr;gap:3px;padding:3px;border:1px solid var(--line);border-radius:14px}
+.views{display:grid;grid-template-columns:1fr 1.95fr 1fr 1fr;gap:3px;padding:3px;border:1px solid var(--line);border-radius:14px}
 .views button{min-height:36px;padding:4px;font-size:14px;border-radius:10px}
 .views [aria-pressed=true]{background:var(--accent);color:var(--text-primary-color,white);font-weight:600}
 .day{display:grid;grid-template-columns:76px 1fr;gap:5px;border-top:1px solid var(--line);padding:7px 0}
@@ -118,8 +118,10 @@ textarea{resize:vertical;display:block;width:100%;margin:7px 0;font:inherit;font
 .day>strong{display:flex;gap:7px}button{min-height:44px}.stars button{width:42px}}
 /* Use the actual card width so a sidebar card keeps the phone layout. */
 .week-nav{display:grid;gap:12px}
+@container(max-width:335px){.views{grid-template-columns:1fr 1fr}}
+.rolling-nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px}
 @container(min-width:880px){
-  .week-board{grid-template-columns:1fr minmax(290px,30%) auto;gap:6px 12px;align-items:center}
+  .week-board{grid-template-columns:1fr minmax(348px,35%) auto;gap:6px 12px;align-items:center}
   .week-board>.bar{display:contents}
   .week-board>.bar>.flex:first-child{flex-wrap:nowrap}
   .week-board>.bar>.flex:last-child{grid-area:1/3;justify-content:flex-end;gap:0}
@@ -147,8 +149,8 @@ textarea{resize:vertical;display:block;width:100%;margin:7px 0;font:inherit;font
   .week-board>.goals{padding-block:0}
 }
 @container(min-width:1080px){
-  .week-board{grid-template-columns:1fr 340px 1fr}
-  .week-board .week-days:has(.day:nth-child(7)){min-height:clamp(430px,calc(100dvh - 235px),680px)}
+  .week-board{grid-template-columns:1fr 380px 1fr}
+  .week-board .week-days:is(.rolling,:has(.day:nth-child(7))){min-height:clamp(430px,calc(100dvh - 235px),680px)}
 }
 `;
 
@@ -187,8 +189,8 @@ class OurMeals extends HTMLElement {
   }
   static getConfigElement(){return document.createElement("ourmeals-editor")}
   static getStubConfig(){return {title:"ourMeals"}}
-  get mode(){return this.selectedView || (["today","today_tomorrow"].includes(this.config?.view)?this.config.view:"week")}
-  getCardSize(){return {week:10,today_tomorrow:6,today:4}[this.mode]}
+  get mode(){return this.selectedView || (["today","today_tomorrow","five_days"].includes(this.config?.view)?this.config.view:"week")}
+  getCardSize(){return {week:10,five_days:8,today_tomorrow:6,today:4}[this.mode]}
   setConfig(config){
     const previous=this.mode;
     if(config.view!==this.config?.view)this.selectedView=null;
@@ -290,29 +292,29 @@ class OurMeals extends HTMLElement {
       settings:this.t("Einstellungen","Settings"),stats:this.t("Statistik","Statistics"),
       categoryPage:this.t("Kategorien & Regeln","Categories & rules"),
       library:this.t("Gerichte","Dishes"),suggestionsPage:this.t("Vorschläge","Suggestions")+" · "+this.views[this.mode]}[this.page];
-    const board=this.page==="plan"&&this.mode==="week"&&this.config?.compact_week!==false;
+    const board=this.page==="plan"&&["week","five_days"].includes(this.mode)&&this.config?.compact_week!==false;
     this.main.innerHTML=`<div class="stack${board?" week-board":""}"><div class="bar"><div class="flex">
-      <img class="brand" alt="" src="/ourmeals-static/icon.png?v=0.6.1"><h2>${esc(title)}</h2></div>
+      <img class="brand" alt="" src="/ourmeals-static/icon.png?v=0.7.0"><h2>${esc(title)}</h2></div>
       <div class="flex">${this.page==="plan"?btn("library",this.t("Gerichte","Dishes"))+btn("stats",this.t("Statistik","Statistics"))+
         (this.admin?btn("settings",this.t("Einstellungen","Settings")):""):btn("back",this.t("‹ Zurück","‹ Back"))}
       </div></div>${this[this.page]()}</div>`;
   }
   get views(){
-    return {today:this.t("Heute","Today"),today_tomorrow:this.t("Heute + Morgen","Today + tomorrow"),week:this.t("Woche","Week")};
+    return {today:this.t("Heute","Today"),today_tomorrow:this.t("Heute + Morgen","Today + tomorrow"),five_days:this.t("5 Tage","5 days"),week:this.t("Woche","Week")};
   }
   plan(){
     const {today,week,slots,meals,people}=this.data;
     const switcher=`<div class="views" role="group" aria-label="${this.t("Ansicht","View")}">${
       Object.entries(this.views).map(([key,label])=>`<button type="button" data-act="view" data-key="${key}"
         aria-pressed="${this.mode===key}">${label}</button>`).join("")}</div>`;
-    const compact=this.mode!=="week";
-    const length=compact?(this.mode==="today"?1:2):7;
-    const end=dateAt(week,6), dates=Array.from({length},(_,i)=>dateAt(compact?today:week,i));
+    const length={today:1,today_tomorrow:2,five_days:5,week:7}[this.mode];
+    const compact=length<=2, start=this.mode==="week"?week:today;
+    const end=dateAt(start,length-1), dates=Array.from({length},(_,i)=>dateAt(start,i));
     const days=dates.map((iso,i)=>{
       const dow=weekday(iso);
       const active=slots.filter(s=>s.days.includes(dow)||meals.some(m=>m.slot===s.id&&m.date===iso))
         .sort((a,b)=>a.time.localeCompare(b.time));
-      if(!active.length&&!compact) return "";
+      if(!active.length&&this.mode==="week") return "";
       const relative=iso===today?this.t("Heute","Today"):this.t("Morgen","Tomorrow");
       const heading=compact?`${relative} <small>${this.date(iso,true)}</small>`:
         this.date(iso,true)+(iso===today?` <span>${relative}</span>`:"");
@@ -337,6 +339,10 @@ class OurMeals extends HTMLElement {
     }).join("");
     if(compact)return switcher+`<div class="compact">${days}</div>`+btn("suggest",
       length===1?this.t("Für heute vorschlagen","Suggest for today"):this.t("Für beide Tage vorschlagen","Suggest for both days"),"","soft");
+    if(this.mode==="five_days")return switcher+`<div class="week-nav rolling-nav">
+      <strong>${this.date(start)} – ${this.date(end)} ${end.slice(0,4)}</strong>
+      ${btn("suggest",this.t("Für 5 Tage vorschlagen","Suggest for 5 days"),"","soft")}</div>
+      <div class="week-days rolling">${days}</div>`;
     return switcher+`<div class="week-nav"><div class="bar">${btn("prev","‹ "+this.t("Zurück","Prev"))}<strong>${this.date(week)} – ${this.date(end)} ${end.slice(0,4)}</strong>
       ${btn("next",this.t("Weiter","Next")+" ›")}</div>
       <div class="bar">${btn("today",this.t("Diese Woche","This week"))}
@@ -1064,12 +1070,13 @@ class Editor extends HTMLElement {
     <label>${de?"Titel":"Title"}<input name="title" value="${esc(c.title||"ourMeals")}"></label>
     <label>${de?"Startansicht":"Default view"}<select name="view">
     ${opt("week",de?"Eine Woche":"One week",!c.view||c.view==="week")}
+    ${opt("five_days",de?"5 Tage ab heute":"5 days from today",c.view==="five_days")}
     ${opt("today_tomorrow",de?"Heute + Morgen":"Today + tomorrow",c.view==="today_tomorrow")}
     ${opt("today",de?"Nur heute":"Today only",c.view==="today")}</select></label>
     <label>${de?"Sprache":"Language"}<select name="language">
     ${opt("","Home Assistant",!c.language)}${opt("de","Deutsch",c.language==="de")}${opt("en","English",c.language==="en")}</select></label>
     <label>${de?"Sensor für Aktualisierungen":"Update sensor"}<input name="entity" value="${esc(c.entity||"sensor.ourmeals")}"></label>
-    <label class="check"><input type="checkbox" name="compact_week" ${checked(c.compact_week!==false)}>${de?"Kompakte Woche auf breiten Karten":"Compact week on wide cards"}</label>
+    <label class="check"><input type="checkbox" name="compact_week" ${checked(c.compact_week!==false)}>${de?"5 Tage und Woche auf breiten Karten kompakt anzeigen":"Compact 5-day and week views on wide cards"}</label>
     <label class="check"><input type="checkbox" name="show_goals" ${checked(c.show_goals!==false)}>${de?"Wochenziele in der Wochenansicht anzeigen":"Show goals in week view"}</label></div>`;
   }
 }

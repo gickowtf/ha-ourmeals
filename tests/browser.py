@@ -196,6 +196,10 @@ def smoke(page, db):
         document.body.append(editor);
     }""")
     select = page.locator('select[name="view"]')
+    select.select_option("five_days")
+    page.locator('.rolling [data-date="2026-03-12"]').wait_for()
+    assert page.locator(".day").count() == 5
+    assert act("next").count() == 0
     select.select_option("today_tomorrow")
     page.locator('.compact [data-date="2026-03-09"]').wait_for()
     assert page.locator(".day").count() == 2
@@ -222,6 +226,14 @@ def smoke(page, db):
         assert page.locator(".day").count() == days
         assert page.evaluate("document.body.scrollWidth <= window.innerWidth")
 
+    switch("five_days", 5)
+    assert page.locator(".day").first.get_attribute("data-date") == "2026-03-08"
+    act("suggest").click()
+    act("accept").wait_for()
+    assert page.locator("#preview-goals .goals").count() == 2
+    assert page.evaluate("""document.querySelector("ourmeals-card").picks.every(
+        p=>p.date>="2026-03-08"&&p.date<="2026-03-12")""")
+    act("back").click()
     switch("today", 1)
     assert page.locator(".day").get_attribute("data-date") == "2026-03-08"
     act("suggest").click()
@@ -356,10 +368,10 @@ def tablet(page, db):
         c.hass = {user:{is_admin:true},states:{},language:'de',callWS:window.callStore};
     }""")
 
-    def measure(expected):
+    def measure(expected, days=7, slots=12):
         page.locator(".meal").nth(expected-1).wait_for()
-        assert page.locator(".day").count() == 7
-        assert page.locator(".slot").count() == 12
+        assert page.locator(".day").count() == days
+        assert page.locator(".slot").count() == slots
         assert page.locator(".meal").count() == expected
         bounds = page.locator("ha-card").evaluate("""card => {
           const board = card.querySelector('.week-board');
@@ -378,6 +390,15 @@ def tablet(page, db):
         put(n, dinner, "Kartoffeln mit Kräuterquark", people)
     page.evaluate("document.querySelector('ourmeals-card').load()")
     measure(14)
+    for n in range(7, 10):
+        put(n, school, "Nudeln mit Tomatensauce", people[:2])
+        put(n, dinner, "Kartoffeln mit Kräuterquark", people)
+    page.locator('.views [data-key="five_days"]').click()
+    page.locator('.rolling [data-date="2027-01-06"]').wait_for()
+    assert page.locator(".day").first.get_attribute("data-date") == "2027-01-02"
+    measure(8, days=5, slots=8)
+    page.locator('.views [data-key="week"]').click()
+    page.locator('[data-date="2026-12-28"]').wait_for()
     page.evaluate("document.querySelector('ourmeals-card').setConfig({compact_week:false})")
     assert page.locator(".week-board").count() == 0
     assert page.locator(".day").count() == 7
