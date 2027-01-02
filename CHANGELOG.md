@@ -1,3 +1,12 @@
+## ourMeals 0.6.0
+
+- Geplante Gerichte mit der Maus oder am Griff **⠿** auf eine andere Mahlzeit ziehen. Teilnehmer bleiben erhalten.
+- Gehaltenes Gericht schnell hin und her bewegen, beim roten Hinweis loslassen und das Löschen bestätigen. Alternativ einen Eintrag öffnen und **Aus Plan löschen** wählen.
+- Bei Ritualen betrifft die Änderung nur den ausgewählten Termin. Das Löschen eines gegessenen Eintrags entfernt dessen Bewertungen aus der Statistik.
+- **Vor dem Update eine JSON-Sicherung exportieren.** Das neue Datenformat 4 wird automatisch eingerichtet. Für einen Rückwechsel ist eine ältere Sicherung nötig. Home Assistant nach dem Update neu starten und das Dashboard neu laden.
+
+**English** · Drag planned dishes to another slot. Shake a held dish or select **Delete from plan** and confirm. Only the selected occurrence is affected. Back up before upgrading to data format 4. Restart Home Assistant and reload the dashboard.
+
 ## ourMeals 0.5.0
 
 - **Gerichte** öffnet eine Tabelle mit Häkchen. Mehrere Gerichte links markieren, eine Kategorie wählen und gemeinsam zuweisen oder entfernen.

@@ -28,6 +28,14 @@ Die Tagesansichten folgen dem lokalen Tageswechsel. Beim Wechsel zu **Woche** ö
 
 Ein **✓** vor dem Gericht bedeutet, dass es als gegessen bestätigt wurde. **↻** kennzeichnet ein Ritual. Die farbig umrahmten Emojis zeigen die Kategorien. Essen nur einzelne Personen mit, stehen ihre Namen beim Gericht. Tippe auf das Gericht, um Kategorienamen zu lesen oder Sterne zu vergeben.
 
+### Gerichte verschieben und löschen
+
+- **Verschieben** – Ziehe ein geplantes Gericht mit der Maus oder auf dem Touchscreen am Griff **⠿** auf eine andere sichtbare Mahlzeit. Lass über dem hervorgehobenen Ziel los. Die Teilnehmer bleiben beim Gericht. Bereits eingetragene Gerichte bleiben am Ziel erhalten. Außerhalb eines Ziels loslassen oder Escape drücken bricht das Verschieben ab.
+- **Andere Woche** – Tippe auf das Gericht, ändere Datum und Mahlzeit und wähle **Plan speichern**. So funktioniert das Umplanen auch ohne Ziehen.
+- **Schütteln** – Bewege das gehaltene Gericht schnell mehrmals nach links und rechts. Sobald der rote Löschhinweis erscheint, lass los und bestätige oder brich ab. Das Handy selbst bleibt ruhig.
+- **Aus Plan löschen** – Tippe auf einen Eintrag und wähle diese Schaltfläche. Sie ist auch bei ausgefallenen und gegessenen Gerichten verfügbar. Bei einem gegessenen Eintrag werden die zugehörigen Bewertungen und die Zählung für diesen Termin entfernt. Andere Termine und der Eintrag in der Gerichteverwaltung bleiben erhalten.
+- **Ausgefallen** lässt einen durchgestrichenen Eintrag im Plan und blockiert die Mahlzeit für Vorschläge. Löschen gibt sie wieder frei, sobald dort kein weiterer Eintrag steht. Bei Ritualen gilt das Verschieben oder Löschen nur für den gewählten Termin.
+
 ### Wöchentliche Rituale
 
 Für selbst gebackenes Brot am Sonntagabend ist die Einrichtung in der Karte in wenigen Schritten erledigt.
@@ -106,6 +114,8 @@ Die Auswahl wird ausgelost. Die relative Gewichtung ergibt sich aus der quadrier
 
 ### Daten und Zugriffsrechte
 
+Vor dem Update auf 0.6.0 eine JSON-Sicherung mit der bisherigen Version exportieren. ourMeals aktualisiert die Daten automatisch auf Format 4. Darin speichert es die Kennungen gelöschter Ritualtermine, damit diese nicht erneut erscheinen. Ältere Versionen können Sicherungen im neuen Format nicht lesen.
+
 - Ein Haushalt pro Installation. Die Daten liegen in `ourmeals.sqlite3` im Home-Assistant-Konfigurationsverzeichnis. Die Integration speichert den Haushalt als versioniertes JSON-Dokument in einer SQLite-Transaktion. Die Datei bleibt beim Entfernen der Integration erhalten. Bei der erneuten Einrichtung wird der vorhandene Haushalt geladen.
 - Administratoren können die gespeicherten Daten in den Karteneinstellungen als JSON exportieren und wiederherstellen. Der Import ersetzt nach Bestätigung den gesamten Haushalt. Vorher sichern. Sicherungen enthalten Namen und persönliche Bewertungen. Der Import über die Karte ist auf 5 MB begrenzt.
 - Die Leserechte am Plan-Sensor geben Zugriff auf den gemeinsamen Wochenplan und die Bewertungen. Änderungen erfordern zusätzlich Steuerrechte. Die Verwaltung des Haushalts und der Datensicherung ist Administratoren vorbehalten.
@@ -122,6 +132,12 @@ Die Auswahl wird ausgelost. Die relative Gewichtung ergibt sich aus der quadrier
 Add multiple dishes per meal using **＋** next to the time. Each dish has independent attendees and optional stars. A check mark before a dish means it was eaten. Framed emoji show categories. Tap the dish to see category names or edit ratings. The family average gives each person's average equal weight. Review suggestions before applying them. Existing entries are preserved.
 
 The household is stored in `ourmeals.sqlite3` in the HA configuration directory and survives removal. Anyone with sensor read access can view the shared plan and ratings. Editing requires control permission. Admins can export personal data or replace all data from a backup. Export before importing. Imports are limited to 5 MB.
+
+### Move and delete entries
+
+Drag a planned dish to a highlighted meal slot with the mouse or use the **⠿** handle on a touchscreen. Existing dishes at the destination and the dish’s participants are preserved. For other weeks, edit the date and meal slot directly.
+
+Quickly shake the held dish left and right until the red prompt appears. Release and confirm or cancel. You can also tap any entry and choose **Delete from plan**. Deleting an eaten entry removes its ratings and updates the statistics. The dish stays in the library. Deleting the last entry frees the slot for suggestions. Moving or deleting a recurring meal affects only that occurrence.
 
 ### Dish library
 
@@ -151,7 +167,7 @@ For a fixed meal such as homemade bread every Sunday evening, open **Dishes → 
 
 Edit a single occurrence or select **Skip this time** without changing future weeks. Clear the repeat checkboxes to end the series. Only individually saved occurrences, ratings and exceptions are retained after removal. Archiving pauses recurrence.
 
-Version 0.5.0 keeps the same data and backup format as 0.3.0. Older household data and backups from 0.1.x and 0.2.x are upgraded automatically. Export a backup before updating for rollback. Versions before 0.3.0 cannot open format 3 backups.
+Export a backup before updating to 0.6.0 for rollback. Existing data and older backups upgrade automatically to format 4, which tracks deleted recurring occurrences. Earlier releases cannot read format 4 backups.
 
 ### Optional YAML
 
