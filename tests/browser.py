@@ -384,6 +384,12 @@ def tablet(page, db):
         assert bounds[0] < 145 and bounds[1] <= 788 and bounds[2] <= 1280 and bounds[3], bounds
 
     measure(4)
+    assert page.locator(".picker-toggle").count() == 0
+    page.evaluate("document.querySelector('ourmeals-card').setConfig({dish_sidebar:'always'})")
+    page.locator(".picker-toggle").click()
+    assert page.locator(".pick-source").count() == 4
+    page.locator(".picker-toggle").click()
+    page.evaluate("document.querySelector('ourmeals-card').setConfig({})")
     for n in range(5):
         put(n, school, "Nudeln mit Tomatensauce", people[:2])
     for n in (0, 1, 3, 4, 5):
@@ -404,13 +410,87 @@ def tablet(page, db):
     assert page.locator(".day").count() == 7
 
 
+def sidebar(page, db):
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.set_default_timeout(5000)
+    data = db.request(dict(action="view"), TODAY, (["Ada", "Bo"], True))
+
+    def change(action, **args):
+        nonlocal data
+        data = db.request(dict(action=action, revision=data["revision"], **args), TODAY)
+
+    dinner = data["slots"][-1]
+    dinner["people"] = [data["people"][1]["id"]]
+    change("settings", people=data["people"], slots=data["slots"], rules=data["rules"])
+    change("add_dishes", names=["Pasta", "Pizza", "Brot", "Archiviert"])
+    pasta, pizza, bread, archived = data["dishes"]
+    change("archive_dish", id=archived["id"], archived=True)
+    change("dish_cells", ids=[pasta["id"], pizza["id"]], field="categories",
+           key=data["categories"][0]["id"], value=True)
+    change("dish_cells", ids=[pasta["id"]], field="categories",
+           key=data["categories"][1]["id"], value=True)
+    change("dish_cells", ids=[pizza["id"]], field="slots", key=dinner["id"], value=True)
+    change("save", name="Brot", date=str(TODAY), slot=dinner["id"], status="planned",
+           votes={data["people"][0]["id"]: None})
+    page.expose_function("callStore", lambda msg: db.request(msg["command"], TODAY))
+    page.set_content('<!doctype html><body style="font:14px sans-serif"></body>')
+    page.add_script_tag(path=str(COMP / "www" / "ourmeals-card.js"))
+    page.evaluate("""() => {
+        const c = document.createElement('ourmeals-card');
+        c.setConfig({view:"five_days"});
+        document.body.append(c);
+        c.hass = {user:{is_admin:true},states:{},language:"de",callWS:window.callStore};
+    }""")
+    toggle = page.locator(".picker-toggle")
+    toggle.click()
+    dishes = page.locator(".pick-source")
+    assert dishes.count() == 3 and "Brot" in dishes.last.inner_text()
+    assert page.locator(".picker").bounding_box()["x"] > page.locator(".day").first.bounding_box()["x"]
+    page.locator("#picker-sort").select_option("name")
+    assert "Brot" in dishes.first.inner_text()
+    page.locator("#picker-slot").select_option(label="Kindergarten")
+    assert dishes.count() == 2
+    page.locator("#picker-search").fill("paS")
+    assert dishes.count() == 1
+    page.locator('[data-act="picker-reset"]').click()
+    page.locator(".picker summary").click()
+    page.locator(".picker-tag").first.check()
+    assert dishes.count() == 2
+    page.locator(".picker-tag").nth(1).check()
+    assert dishes.count() == 1
+    page.locator(".picker summary").click()
+    page.locator("#picker-search").fill("pas")
+    target = page.locator(f'[data-drop="{TODAY}|{dinner["id"]}"]')
+    dishes.drag_to(target)
+    target.locator(".meal").nth(1).wait_for()
+    assert "Bo" in target.locator(".meal").filter(has_text="Pasta").inner_text()
+    assert page.locator("#picker-search").input_value() == "pas"
+    assert page.locator(".picker-tag:checked").count() == 2
+    assert dishes.count() == 1
+    dishes.click()
+    tomorrow = page.locator(f'[data-drop="2026-03-05|{dinner["id"]}"]')
+    tomorrow.locator(".add").click()
+    tomorrow.locator(".meal").wait_for()
+    assert len(db.request(dict(action="export"), TODAY)["meals"]) == 3
+    assert page.locator(".meal").count() == 3
+    toggle.click()
+    assert page.locator(".picker").count() == 0
+    page.evaluate("""document.querySelector("ourmeals-card").setConfig(
+        {view:"five_days",dish_sidebar:"never"})""")
+    assert toggle.count() == 0
+    assert not errors, errors
+
+
 if __name__ == "__main__":
     with TemporaryDirectory() as tmp, sync_playwright() as pw:
         store = Store(Path(tmp) / "browser.sqlite3")
         store.request({"action": "view"}, TODAY, (["Ada", "Bo"], True))
         browser = pw.chromium.launch(channel='chrome' if which('google-chrome') else None)
         try:
-            tablet(browser.new_page(viewport={"width": 1280, "height": 800}),
+            sidebar(browser.new_page(viewport={"width": 1440, "height": 960}),
+                    Store(Path(tmp) / "sidebar.sqlite3"))
+            tablet(browser.new_page(has_touch=True, viewport={"width": 1280, "height": 800}),
                    Store(Path(tmp) / "tablet.sqlite3"))
             smoke(browser.new_page(), store)
             gestures(browser.new_page(has_touch=True, viewport={"width": 390, "height": 950}),

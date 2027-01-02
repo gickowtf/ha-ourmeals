@@ -43,6 +43,17 @@ class StoreTest(unittest.TestCase):
     def export(self):
         return self.store.request({"action": "export"}, TODAY)
 
+    def test_picker_weights_follow_household_settings(self):
+        self.save(name="Soup", status="eaten", votes={self.a: 5, self.b: 3})
+        self.call("add_dishes", names=["Pizza"])
+        soup, pizza = [d["id"] for d in self.v["dishes"]]
+        self.assertAlmostEqual(self.v["weights"][soup], 60 * (4/5)**2)
+        self.assertAlmostEqual(self.v["weights"][pizza], 60 * (3/5)**2 + 40)
+        self.call("settings", slots=self.v["slots"], people=self.v["people"],
+                  rules=dict(taste=100, variety=0, pause=7))
+        self.assertGreater(self.v["weights"][soup], self.v["weights"][pizza])
+        self.assertNotIn("weights", self.export())
+
     def test_split_dinner_and_dessert(self):
         self.save(status="eaten", votes={self.a: 5, self.b: None})
         self.save(name="Butter noodles", status="eaten", votes={self.c: 4})

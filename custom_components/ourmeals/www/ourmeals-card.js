@@ -152,6 +152,32 @@ textarea{resize:vertical;display:block;width:100%;margin:7px 0;font:inherit;font
   .week-board{grid-template-columns:1fr 380px 1fr}
   .week-board .week-days:is(.rolling,:has(.day:nth-child(7))){min-height:clamp(430px,calc(100dvh - 235px),680px)}
 }
+/* Keep the plan and the source list independently usable in a narrow card. */
+.with-picker{display:grid;grid-column:1/-1;align-items:start;gap:12px}
+.picker{border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;
+  flex-direction:column;gap:6px;max-height:min(480px,54dvh);overflow:auto;background:var(--card-background-color,#fff)}
+.picker>*{flex:none}
+.picker summary{padding:5px 0;font-size:14px}
+.picker .tags{max-height:150px;overflow:auto}
+.picker select,.picker input[type=search]{margin:0;min-height:36px;font-size:14px}
+.picker .bar button{padding:4px 7px;min-height:32px}
+.picker-list{flex:1 1 auto;min-height:120px;overflow:auto;overscroll-behavior:contain}
+.pick-source{display:flex;align-items:center;width:100%;text-align:left;color:inherit;cursor:grab;
+  padding:4px 5px 4px 0;border-radius:8px;line-height:1.35;user-select:none;-webkit-user-select:none}
+.pick-source+.pick-source{border-top:1px solid var(--line)}
+.pick-source small{display:block;margin-top:3px;font-variant-numeric:tabular-nums}
+.pick-source .tag{padding:1px 3px;margin-inline-start:3px}
+.pick-source[aria-pressed=true],.picker-toggle[aria-expanded=true]{background:var(--wash);box-shadow:inset 0 0 0 1px var(--accent)}
+.choosing [data-drop]{outline:1px dashed var(--accent);cursor:pointer}
+.choosing [data-drop]:hover{background:var(--wash)}
+@container(min-width:740px){
+  .with-picker{grid-template-columns:minmax(0,1fr) clamp(260px,25cqw,345px)}
+  .picker{grid-area:1/2;position:sticky;top:68px;max-height:calc(100dvh - 110px)}
+  .with-picker>.week-days,.with-picker>.compact{grid-area:1/1}
+}
+@container(min-width:880px){
+  .week-board:has(.picker-toggle)>.bar>.flex:last-child button{padding-inline:7px}
+}
 `;
 
 class OurMeals extends HTMLElement {
@@ -166,11 +192,23 @@ class OurMeals extends HTMLElement {
     for(const event of ["pointercancel","lostpointercapture"]){
       this.main.addEventListener(event,e=>{if(this.drag?.pointer===e.pointerId)this.cancelDrag()});
     }
-    this.onEscape=e=>{if(e.key==="Escape")this.cancelDrag()};
+    this.desktop=matchMedia("(hover: hover) and (pointer: fine)");
+    this.onDevice=()=>{if(this.page==="plan"&&this.data)this.render()};
+    this.pickerState={query:"",sort:"weight",slot:"",categories:[],expanded:false};
+    this.onEscape=e=>{
+      if(e.key!=="Escape")return;
+      this.cancelDrag();
+      if(this.choice)this.chooseDish(null);
+    };
     this.onBlur=()=>this.cancelDrag();
     this.main.addEventListener("click", e=>{
       if(e.detail&&this.suppressClick){this.suppressClick=false;return}
       const b=e.target.closest("button");
+      const target=e.target.closest("[data-drop]");
+      if(this.choice&&target&&!this.busy){
+        this.addFromPicker(this.choice,target.dataset.drop).catch(err=>this.error(err));
+        return;
+      }
       if(b && !this.busy) this.act(b.dataset.act,b.dataset.key).then(()=>{
         if(["add","edit","stats","settings","suggest","back","eaten","planned","cancelled","accept","apply","library","category-page","save-categories"].includes(b.dataset.act)
           && this.getBoundingClientRect().top<0) this.scrollIntoView({block:"start"});
@@ -184,7 +222,10 @@ class OurMeals extends HTMLElement {
     this.main.addEventListener("keydown",e=>{
       if(e.key==="Enter"&&e.target.matches("input[data-field]"))e.target.blur();
     });
-    this.main.addEventListener("input", e=>this.input(e.target));
+    this.main.addEventListener("input", e=>{
+      if(e.target.closest(".picker"))this.filterPicker();
+      else this.input(e.target);
+    });
     this.page="plan";
   }
   static getConfigElement(){return document.createElement("ourmeals-editor")}
@@ -214,6 +255,7 @@ class OurMeals extends HTMLElement {
     }
   }
   connectedCallback(){
+    this.desktop.addEventListener("change",this.onDevice);
     window.addEventListener("keydown",this.onEscape);
     window.addEventListener("blur",this.onBlur);
     if(this._hass && this.page==="plan") this.load();
@@ -221,6 +263,7 @@ class OurMeals extends HTMLElement {
     this.timer=setInterval(()=>{if(this.page==="plan" && !this.busy && !document.hidden) this.load()},60000);
   }
   disconnectedCallback(){
+    this.desktop.removeEventListener("change",this.onDevice);
     this.cancelDrag();clearInterval(this.timer);
     window.removeEventListener("keydown",this.onEscape);
     window.removeEventListener("blur",this.onBlur);
@@ -287,6 +330,11 @@ class OurMeals extends HTMLElement {
   }
   render(){
     this.cancelDrag();
+    this.choice=null;
+    const search=this.find("#picker-search"),focused=search&&this.shadowRoot.activeElement===search;
+    const cursor=focused?search.selectionStart:0;
+    const prevScroll=this.find(".picker-list")?.scrollTop||0;
+    if(this.find(".picker details"))this.pickerState.expanded=this.find(".picker details").open;
     this.shadowRoot.querySelector('[role=alert]').textContent="";
     const title={plan:this.config?.title||"ourMeals",edit:this.t("Mahlzeit","Meal"),
       settings:this.t("Einstellungen","Settings"),stats:this.t("Statistik","Statistics"),
@@ -294,10 +342,83 @@ class OurMeals extends HTMLElement {
       library:this.t("Gerichte","Dishes"),suggestionsPage:this.t("Vorschläge","Suggestions")+" · "+this.views[this.mode]}[this.page];
     const board=this.page==="plan"&&["week","five_days"].includes(this.mode)&&this.config?.compact_week!==false;
     this.main.innerHTML=`<div class="stack${board?" week-board":""}"><div class="bar"><div class="flex">
-      <img class="brand" alt="" src="/ourmeals-static/icon.png?v=0.7.0"><h2>${esc(title)}</h2></div>
-      <div class="flex">${this.page==="plan"?btn("library",this.t("Gerichte","Dishes"))+btn("stats",this.t("Statistik","Statistics"))+
+      <img class="brand" alt="" src="/ourmeals-static/icon.png?v=0.8.0"><h2>${esc(title)}</h2></div>
+      <div class="flex">${this.page==="plan"?this.pickerToggle()+btn("library",this.t("Gerichte","Dishes"))+btn("stats",this.t("Statistik","Statistics"))+
         (this.admin?btn("settings",this.t("Einstellungen","Settings")):""):btn("back",this.t("‹ Zurück","‹ Back"))}
       </div></div>${this[this.page]()}</div>`;
+    if(this.find(".picker")){
+      this.drawPicker();
+      this.find(".picker-list").scrollTop=prevScroll;
+      if(focused){
+        const next=this.find("#picker-search");
+        next.focus({preventScroll:true});next.setSelectionRange(cursor,cursor);
+      }
+    }
+  }
+  get pickerEnabled(){
+    return this.config?.dish_sidebar==="always"||(this.config?.dish_sidebar!=="never"&&this.desktop.matches);
+  }
+  pickerToggle(){
+    if(!this.pickerEnabled)return "";
+    return `<button type="button" class="picker-toggle" data-act="drawer" aria-expanded="${!!this.drawer}">☰ ${this.t("Auswahl","Pick dishes")}</button>`;
+  }
+  planArea(days,cls){
+    const body=`<div class="${cls}">${days}</div>`;
+    if(!this.pickerEnabled||!this.drawer)return body;
+    const t=this.t.bind(this),state=this.pickerState;
+    state.categories=state.categories.filter(k=>this.category(k));
+    if(!this.getSlot(state.slot))state.slot="";
+    const sorts={weight:t("Gewichtung","Weight"),name:"A–Z",rating:t("Bewertung","Rating"),last:t("Am längsten her","Least recent")};
+    const hint=t("Gericht ziehen oder anklicken und mit ＋ einplanen.","Drag a dish or select it and press ＋ to plan.");
+    return `<div class="with-picker"><aside class="picker" aria-label="${t("Gerichteauswahl","Dish picker")}">
+      <div class="bar"><strong>${t("Gerichteauswahl","Dish picker")}</strong>${btn("drawer",t("Schließen","Close"))}</div>
+      <small class="picker-hint">${hint}</small>
+      <input type="search" id="picker-search" value="${esc(state.query)}" aria-label="${t("Gericht suchen","Search dishes")}" placeholder="${t("Gericht suchen","Search dishes")}">
+      <select id="picker-sort" aria-label="${t("Sortieren","Sort")}">${Object.entries(sorts).map(([v,name])=>opt(v,name,v===state.sort)).join("")}</select>
+      <select id="picker-slot" aria-label="${t("Geeignet für","Suitable for")}">${opt("",t("Alle Mahlzeiten","All meals"),!state.slot)}${this.data.slots.map(s=>opt(s.id,s.name,state.slot===s.id)).join("")}</select>
+      ${this.data.categories.length?`<details ${state.expanded?"open":""}><summary>${t("Kategorien","Categories")} <span id="picker-tags">${state.categories.length||""}</span></summary>
+        ${this.tagOptions("picker-tag",state.categories)}</details>`:""}
+      <div class="bar"><small id="picker-count" role="status"></small>${btn("picker-reset",t("Zurücksetzen","Reset"))}</div>
+      <div class="picker-list"></div></aside>${body}</div>`;
+  }
+  filterPicker(){
+    const state=this.pickerState;
+    state.query=this.find("#picker-search").value;
+    state.sort=this.find("#picker-sort").value;
+    state.slot=this.find("#picker-slot").value;
+    state.categories=this.all(".picker-tag:checked").map(el=>el.value);
+    this.chooseDish(null);
+    this.drawPicker();
+  }
+  drawPicker(){
+    const {query,sort,slot,categories}=this.pickerState,{stats,weights,dishes}=this.data;
+    const term=query.trim().toLowerCase();
+    const rows=dishes.filter(d=>!d.archived&&d.name.toLowerCase().includes(term)
+      &&(!slot||!d.slots?.length||d.slots.includes(slot))
+      &&categories.every(k=>d.categories?.includes(k)));
+    const value=d=>sort==="weight"?weights[d.id]:sort==="rating"?(stats[d.id].average??-1):0;
+    rows.sort((a,b)=>(sort==="last"?(stats[a.id].last||"").localeCompare(stats[b.id].last||""):value(b)-value(a))
+      ||a.name.localeCompare(b.name,this.de?"de":"en",{numeric:true}));
+    this.find("#picker-count").textContent=rows.length+" "+this.t("Gerichte","dishes");
+    if(this.find("#picker-tags"))this.find("#picker-tags").textContent=categories.length||"";
+    this.find(".picker-list").innerHTML=rows.map(d=>{
+      const r=stats[d.id],last=r.last?this.date(r.last)+" "+r.last.slice(0,4):this.t("Noch nie","Never");
+      const points=sort==="weight"?Math.round(weights[d.id])+this.t(" Pkt. · "," pts · "):"";
+      return `<button type="button" class="pick-source" data-act="choose" data-key="${d.id}" aria-pressed="false">
+        <span class="grip" aria-hidden="true">⠿</span><span><strong>${esc(d.name)}</strong>${this.icons(d.id)}
+        <small>${points}${this.score(r.average)} · ${last}</small></span></button>`;
+    }).join("")||`<small>${this.t("Keine passenden Gerichte","No matching dishes")}</small>`;
+    this.find(".picker-list").scrollTop=0;
+  }
+  chooseDish(key){
+    this.choice=key;
+    this.find(".with-picker")?.classList.toggle("choosing",!!key);
+    for(const el of this.all(".pick-source"))el.setAttribute("aria-pressed",String(key===el.dataset.key));
+  }
+  async addFromPicker(key,target){
+    const [date,slot]=target.split("|"),ids=this.getSlot(slot).people;
+    const people=ids.length?ids:this.data.people.map(p=>p.id);
+    await this.commit("save",{date,slot,name:this.dish(key),votes:Object.fromEntries(people.map(id=>[id,null])),status:"planned"});
   }
   get views(){
     return {today:this.t("Heute","Today"),today_tomorrow:this.t("Heute + Morgen","Today + tomorrow"),five_days:this.t("5 Tage","5 days"),week:this.t("Woche","Week")};
@@ -337,16 +458,16 @@ class OurMeals extends HTMLElement {
           }).join("")}</div></section>`;
       }).join("")}</div></div>`;
     }).join("");
-    if(compact)return switcher+`<div class="compact">${days}</div>`+btn("suggest",
+    if(compact)return switcher+this.planArea(days,"compact")+btn("suggest",
       length===1?this.t("Für heute vorschlagen","Suggest for today"):this.t("Für beide Tage vorschlagen","Suggest for both days"),"","soft");
     if(this.mode==="five_days")return switcher+`<div class="week-nav rolling-nav">
       <strong>${this.date(start)} – ${this.date(end)} ${end.slice(0,4)}</strong>
       ${btn("suggest",this.t("Für 5 Tage vorschlagen","Suggest for 5 days"),"","soft")}</div>
-      <div class="week-days rolling">${days}</div>`;
+      ${this.planArea(days,"week-days rolling")}`;
     return switcher+`<div class="week-nav"><div class="bar">${btn("prev","‹ "+this.t("Zurück","Prev"))}<strong>${this.date(week)} – ${this.date(end)} ${end.slice(0,4)}</strong>
       ${btn("next",this.t("Weiter","Next")+" ›")}</div>
       <div class="bar">${btn("today",this.t("Diese Woche","This week"))}
-      ${btn("suggest",this.t("Freie Mahlzeiten füllen","Suggest meals"),"","soft")}</div></div><div class="week-days">${days}</div>
+      ${btn("suggest",this.t("Freie Mahlzeiten füllen","Suggest meals"),"","soft")}</div></div>${this.planArea(days,"week-days")}
       ${this.config?.show_goals===false?"":this.goals()}`;
   }
   deleteMeal(m){
@@ -359,13 +480,14 @@ class OurMeals extends HTMLElement {
   startDrag(e){
     if(!e.isPrimary||e.button!==0||this.drag)return;
     this.suppressClick=false;
-    const source=e.target.closest(".meal");
+    const source=e.target.closest(".meal,.pick-source");
     if(!source||this.busy||!source.querySelector(".grip"))return;
     // Keep ordinary touch scrolling available outside the handle.
     if(e.pointerType!=="mouse"&&!e.target.closest(".grip"))return;
-    const meal=this.data.meals.find(m=>m.id===source.dataset.key);
+    const fromPicker=source.classList.contains("pick-source");
+    const meal=fromPicker?{dish:source.dataset.key}:this.data.meals.find(m=>m.id===source.dataset.key);
     source.setPointerCapture(e.pointerId);
-    this.drag={source,meal,pointer:e.pointerId,x:e.clientX,y:e.clientY,
+    this.drag={source,meal,fromPicker,pointer:e.pointerId,x:e.clientX,y:e.clientY,
       edge:e.clientX,direction:0,turns:[],remove:false};
   }
   moveDrag(e){
@@ -395,7 +517,7 @@ class OurMeals extends HTMLElement {
       if(d.direction)d.turns.push(e.timeStamp);
       d.edge=d.x;d.direction=sign;
       d.turns=d.turns.filter(t=>e.timeStamp-t<=950);
-      if(d.turns.length>=3)d.remove=true;
+      if(!d.fromPicker&&d.turns.length>=3)d.remove=true;
     }
     this.dragTarget(d);
   }
@@ -439,6 +561,7 @@ class OurMeals extends HTMLElement {
     const m=d.meal;
     if(d.remove)return this.deleteMeal(m);
     if(!d.target)return;
+    if(d.fromPicker)return this.addFromPicker(m.dish,d.target.dataset.drop);
     const [date,slot]=d.target.dataset.drop.split("|");
     await this.commit("save",{id:m.id,original_date:m.date,date,slot,name:this.dish(m.dish),
       votes:m.votes,status:"planned"});
@@ -933,6 +1056,16 @@ class OurMeals extends HTMLElement {
     }
   }
   async act(a,k){
+    if(a==="drawer"){
+      this.drawer=!this.drawer;this.render();
+      this.find(this.drawer?"#picker-search":".picker-toggle")?.focus({preventScroll:true});
+      return;
+    }
+    if(a==="choose"){this.chooseDish(this.choice===k?null:k);return}
+    if(a==="picker-reset"){
+      Object.assign(this.pickerState,{query:"",slot:"",categories:[],sort:"weight"});
+      this.render();return;
+    }
     if(this.page==="library"&&!await this.settled())return;
     if(a==="sort"){
       this.direction=k===this.sortKey?-this.direction:k==="name"?1:-1;this.sortKey=k;
@@ -1073,6 +1206,10 @@ class Editor extends HTMLElement {
     ${opt("five_days",de?"5 Tage ab heute":"5 days from today",c.view==="five_days")}
     ${opt("today_tomorrow",de?"Heute + Morgen":"Today + tomorrow",c.view==="today_tomorrow")}
     ${opt("today",de?"Nur heute":"Today only",c.view==="today")}</select></label>
+    <label>${de?"Gerichteauswahl neben dem Plan":"Dish sidebar"}<select name="dish_sidebar">
+    ${opt("auto",de?"Automatisch (Maus oder Trackpad)":"Auto (mouse or trackpad)",!c.dish_sidebar||c.dish_sidebar==="auto")}
+    ${opt("always",de?"Immer":"Always",c.dish_sidebar==="always")}
+    ${opt("never",de?"Nie":"Never",c.dish_sidebar==="never")}</select></label>
     <label>${de?"Sprache":"Language"}<select name="language">
     ${opt("","Home Assistant",!c.language)}${opt("de","Deutsch",c.language==="de")}${opt("en","English",c.language==="en")}</select></label>
     <label>${de?"Sensor für Aktualisierungen":"Update sensor"}<input name="entity" value="${esc(c.entity||"sensor.ourmeals")}"></label>

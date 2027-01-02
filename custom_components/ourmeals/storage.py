@@ -6,7 +6,7 @@ from contextlib import closing
 from datetime import timedelta
 
 from .model import VERSION, check, day, edit, initial, occurrences, stats, upgrade, validate
-from .planner import Week
+from .planner import Week, base_weight
 
 
 def migrate(db):
@@ -95,10 +95,16 @@ class Store:
                     rev += 1
                     db.execute("UPDATE household SET revision=?, document=? WHERE id=1",
                                (rev, json.dumps(data, ensure_ascii=False)))
+            plan = Week(data, week)
+            history = stats(data)
+            # Manual planning has no specific target group or slot yet.
+            anchor = today if today in visible else start
+            weights = {key: base_weight(data["rules"], row["average"], plan.gap(key, anchor))
+                       for key, row in history.items()}
             return dict(revision=rev, today=today.isoformat(), week=week.isoformat(), view=view,
                         report=report, categories=data["categories"], sources=data["sources"],
-                        weekly=data["weekly"], counts=Week(data, week).counts,
+                        weekly=data["weekly"], counts=plan.counts,
                         next_counts=Week(data, weeks[1]).counts if len(weeks) > 1 else None,
                         people=data["people"], slots=data["slots"], rules=data["rules"],
-                        dishes=data["dishes"], stats=stats(data),
+                        dishes=data["dishes"], stats=history, weights=weights,
                         meals=occurrences(data, start, length))

@@ -8,6 +8,11 @@ from statistics import mean
 from .model import check, day, edit, index, occurrences, stats
 
 
+def base_weight(rules, score, gap):
+    """Shared taste and variety score before slot-specific adjustments."""
+    return rules["taste"] * ((score or 3) / 5) ** 2 + rules["variety"] * min(gap / 28, 1)
+
+
 def applies(rule, when, slot_id):
     return when.isoweekday() in rule["days"] and (
         not rule["slots"] or slot_id in rule["slots"]
@@ -60,13 +65,16 @@ class Week:
                         and (when, slot["id"]) not in self.occupied):
                     yield when, slot["id"]
 
+    def gap(self, key, when):
+        return min((abs((when - d).days) for d in self.dates.get(key, ())), default=999)
+
     def candidate(self, key, when, slot_id):
         dish = self.dishes[key]
         if (key in self.used or dish.get("archived") or dish.get("rituals")
                 or not dish.get("auto", True)
                 or (dish.get("slots") and slot_id not in dish["slots"])):
             return None
-        gap = min((abs((when - d).days) for d in self.dates.get(key, ())), default=999)
+        gap = self.gap(key, when)
         if gap < self.data["rules"]["pause"]:
             return None
         tags = dish.get("categories", [])
@@ -121,8 +129,7 @@ class Week:
                 scores = [p["average"] for pid, p in row["people"].items()
                           if (not group or pid in group) and p["average"] is not None]
                 score = mean(scores) if scores else None
-                weight = rules["taste"] * ((score or 3) / 5) ** 2
-                weight += rules["variety"] * min(gap / 28, 1)
+                weight = base_weight(rules, score, gap)
                 repeated = sorted(earlier.intersection(self.dishes[key].get("categories", [])))
                 preferred = [i for i in matches if self.rules[i]["kind"] == "prefer"]
                 weight *= (3 if preferred else 1) * (0.25 if repeated else 1)
