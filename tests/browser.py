@@ -243,6 +243,79 @@ def smoke(page, db):
     assert not errors, errors
 
 
+def gestures(page, db):
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.set_default_timeout(5000)
+    data = db.request(dict(action="view"), TODAY, (["Ada", "Bo"], True))
+    dinner = data["slots"][-1]["id"]
+    for name in ("Soup", "Bread"):
+        data = db.request(dict(action="save", name=name, date=str(TODAY), slot=dinner,
+                               status="planned", votes={data["people"][0]["id"]: None},
+                               revision=data["revision"]), TODAY)
+    page.expose_function("callStore", lambda msg: db.request(msg["command"], TODAY))
+    page.set_content('<html><body style="font:15px sans-serif"></body></html>')
+    page.add_script_tag(path=str(COMP / "www" / "ourmeals-card.js"))
+    page.evaluate("""() => {
+        const card = document.createElement('ourmeals-card');
+        card.setConfig({view:"today_tomorrow"});
+        document.body.append(card);
+        card.hass = {user:{is_admin:true},states:{},language:'de',callWS:window.callStore};
+    }""")
+    soup = page.locator(".meal").filter(has_text="Soup")
+    target = page.locator(f'[data-drop="2026-03-05|{dinner}"]')
+    soup.drag_to(target)
+    target.locator(".meal").wait_for()
+    assert "Ada" in soup.inner_text()
+    assert "Bread" in page.locator(".day").first.inner_text()
+
+    def center(loc):
+        box = loc.bounding_box()
+        return dict(x=box["x"]+box["width"]/2, y=box["y"]+box["height"]/2)
+
+    # Move back with a touch pointer on the handle.
+    session = page.context.new_cdp_session(page)
+    def touch(kind, *points):
+        session.send("Input.dispatchTouchEvent", dict(type=kind, touchPoints=list(points)))
+
+    start = center(soup.locator(".grip"))
+    end = center(page.locator(f'[data-drop="{TODAY}|{dinner}"]'))
+    touch("touchStart", start)
+    touch("touchMove", dict(x=start["x"]+12, y=start["y"]))
+    touch("touchMove", end)
+    touch("touchEnd")
+    target.locator(".meal").wait_for(state="detached")
+    assert page.locator(".day").first.locator(".meal").count() == 2
+
+    def shake():
+        pos = center(soup)
+        page.mouse.move(**pos)
+        page.mouse.down()
+        for delta in [50, -50, 50, -50]:
+            page.mouse.move(pos["x"]+delta, pos["y"])
+        page.locator(".float-meal.remove").wait_for()
+
+    shake()
+    page.keyboard.press("Escape")
+    page.mouse.up()
+    assert soup.is_visible()
+    shake()
+    page.once("dialog", lambda dialog: dialog.dismiss())
+    page.mouse.up()
+    assert soup.is_visible()
+    shake()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.mouse.up()
+    soup.wait_for(state="detached")
+    page.locator(".meal").click()
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.locator('[data-act="delete-meal"]').click()
+    page.locator(".day").first.wait_for()
+    assert page.locator(".meal").count() == 0
+    assert len(db.request(dict(action="export"), TODAY)["dishes"]) == 2
+    assert not errors, errors
+
+
 if __name__ == "__main__":
     with TemporaryDirectory() as tmp, sync_playwright() as pw:
         store = Store(Path(tmp) / "browser.sqlite3")
@@ -250,5 +323,7 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(channel='chrome' if which('google-chrome') else None)
         try:
             smoke(browser.new_page(), store)
+            gestures(browser.new_page(has_touch=True, viewport={"width": 390, "height": 950}),
+                     Store(Path(tmp) / "gestures.sqlite3"))
         finally:
             browser.close()

@@ -7,7 +7,7 @@ from unicodedata import normalize
 from urllib.parse import urlsplit
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
-VERSION = 3
+VERSION = 4
 DEFAULTS = {"taste": 60, "variety": 40, "pause": 7}
 DETAILS = {"categories", "slots", "auto", "minutes", "cents", "recipe", "notes"}
 
@@ -34,7 +34,9 @@ def label(value):
 
 def upgrade(data, german):
     """Keep earlier household IDs. Dishes without rituals need no extra fields."""
-    check(data["version"] in (1, 2, VERSION), "version")
+    check(data["version"] in (1, 2, 3, VERSION), "version")
+    if data["version"] != VERSION:
+        data["skipped"] = []
     if data["version"] != 1:
         data["version"] = VERSION
         return data
@@ -124,9 +126,13 @@ def validate_details(dish, categories, slots):
 
 
 def validate(data, today):
-    check(set(data) == {"version", "people", "slots", "dishes", "meals", "rules",
+    check(set(data) == {"version", "skipped", "people", "slots", "dishes", "meals", "rules",
                         "weekly", "categories", "sources"})
     check(data["version"] == VERSION, "version")
+    skipped = data["skipped"]
+    check(isinstance(skipped, list) and all(isinstance(k, str) and
+          re.fullmatch(r"[a-f0-9]{12}5[a-f0-9]{19}", k) for k in skipped))
+    check(len(set(skipped)) == len(skipped))
     people, slots, dishes = [index(data[k]) for k in ("people", "slots", "dishes")]
     check(people and slots)
     for row in people.values():
@@ -203,7 +209,7 @@ def occurrences(data, start, length):
     """Project weekly plans without writing on reads or duplicating exceptions."""
     end = start + timedelta(days=length)
     result = []
-    saved = set()
+    saved = set(data["skipped"])
     existing = set()
     for meal in data["meals"]:
         # A moved or substituted occurrence still suppresses its original date.
@@ -263,8 +269,31 @@ def edit_cells(data, cmd, today):
             dish[field] = value
 
 
+def hide_revealed_ritual(data, previous):
+    """Removing a manual entry can uncover an identical weekly occurrence."""
+    for meal in occurrences(data, day(previous["date"]), 1):
+        if (meal.get("ritual") and meal["dish"] == previous["dish"]
+                and meal["slot"] == previous["slot"]):
+            data["skipped"].append(meal["id"])
+
+
+def delete_meal(data, cmd):
+    when = day(cmd["date"])
+    meal = next((m for m in occurrences(data, when, 1) if m["id"] == cmd["id"]), None)
+    check(meal is not None, "conflict")
+    if not meal.get("ritual"):
+        data["meals"].remove(meal)
+    # Weekly occurrences use UUIDv5, including ones moved to another day.
+    # Only retain the identifier, never participants or ratings.
+    if meal["id"][12] == "5" and meal["id"] not in data["skipped"]:
+        data["skipped"].append(meal["id"])
+    hide_revealed_ritual(data, meal)
+
+
 def edit(data, cmd, today):
     action = cmd["action"]
+    if action == "delete":
+        return delete_meal(data, cmd)
     if action == "dish_cells":
         return edit_cells(data, cmd, today)
     if action == "add_dishes":
@@ -334,7 +363,10 @@ def edit(data, cmd, today):
         item = dict(id=old["id"] if old else uid(), date=cmd["date"],
                     slot=slot["id"], dish=dish["id"], votes=votes, status=cmd["status"])
         if old:
+            previous = old.copy()
             old.update(item)
+            if (previous["date"], previous["slot"]) != (item["date"], item["slot"]):
+                hide_revealed_ritual(data, previous)
         else:
             data["meals"].append(item)
     else:

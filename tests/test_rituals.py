@@ -134,6 +134,49 @@ class RitualTests(unittest.TestCase):
         self.call("import", backup=backup, week="2024-01-01")
         self.assertEqual(self.v["meals"][0]["date"], "2024-01-07")
 
+    def test_delete_single_entry_and_rating(self):
+        self.save(status="eaten", votes={self.who: 5})
+        meal = self.v["meals"][0]
+        self.save(name="Pizza")
+        with self.assertRaisesRegex(Invalid, "conflict"):
+            self.call("delete", date="2024-01-01", id=meal["id"])
+        self.call("delete", date=meal["date"], id=meal["id"])
+        self.assertEqual(len(self.v["meals"]), 1)
+        self.assertEqual(len(self.v["dishes"]), 2)
+        self.assertEqual(self.v["stats"][self.bread]["count"], 0)
+        self.assertIsNone(self.v["stats"][self.bread]["average"])
+        self.assertFalse(self.call("export")["skipped"])
+
+    def test_delete_ritual_frees_slot_and_survives_import(self):
+        self.schedule(self.ritual)
+        key = self.v["meals"][0]["id"]
+        self.call("delete", date=str(SUNDAY), id=key)
+        backup = self.call("export")
+        self.call("import", backup=backup)
+        self.assertFalse(self.v["meals"])
+        self.assertEqual(backup["skipped"], [key])
+        self.assertEqual(len(self.call(week="2024-01-01")["meals"]), 1)
+        self.call("accept", items=[dict(date=str(SUNDAY), slot=self.dinner,
+                                        dish=self.v["dishes"][1]["id"])])
+
+    def test_delete_moved_ritual_does_not_restore_original(self):
+        self.schedule(self.ritual)
+        key = self.v["meals"][0]["id"]
+        self.save(id=key, original_date=str(SUNDAY), date="2024-01-01")
+        self.call("delete", date="2024-01-01", id=key, view="today_tomorrow")
+        self.assertFalse(self.v["meals"])
+        self.assertEqual(len(self.call(week="2024-01-01")["meals"]), 1)
+
+    def test_delete_manual_meal_over_ritual(self):
+        self.save()
+        self.schedule(self.ritual)
+        old = self.call("export")
+        old.pop("skipped")
+        old["version"] = 3
+        self.call("import", backup=old)
+        self.call("delete", date=str(SUNDAY), id=self.v["meals"][0]["id"])
+        self.assertFalse(self.v["meals"])
+
     def test_skip_one_occurrence(self):
         self.schedule(self.ritual)
         key = self.v["meals"][0]["id"]
@@ -188,7 +231,7 @@ class RitualTests(unittest.TestCase):
         self.call("import", backup=old)
         self.schedule(self.ritual)
         self.assertEqual(self.v["meals"][0]["votes"], {self.who: None})
-        self.assertEqual(self.call("export")["version"], 3)
+        self.assertEqual(self.call("export")["version"], 4)
         self.call("archive_dish", id=self.bread, archived=True)
         self.assertFalse(self.v["meals"])
         self.call("archive_dish", id=self.bread, archived=False)

@@ -61,7 +61,7 @@ async def async_unload_entry(hass, entry):
 async def handle_request(hass, connection, msg):
     cmd = msg["command"]
     action = cmd.get("action")
-    if action not in ("view", "suggest", "settings", "export", "import", "save", "accept",
+    if action not in ("view", "suggest", "settings", "export", "import", "save", "delete", "accept",
                       "add_dishes", "rename_dish", "archive_dish", "dish_details", "dish_cells", "categories"):
         connection.send_error(msg["id"], "invalid", "Unknown action")
         return

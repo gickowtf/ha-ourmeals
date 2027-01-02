@@ -90,6 +90,11 @@ async def run(folder):
                                   ids=[d["id"] for d in compact["dishes"]],
                                   field="categories", key=cat, value=True))
         assert all(cat in d["categories"] for d in changed["dishes"])
+        item = next(m for m in changed["meals"] if m.get("ritual"))
+        await send(dict(action="delete", revision=changed["revision"],
+                        id=item["id"], date=item["date"]))
+        await hass.async_block_till_done()
+        assert hass.states.get("sensor.ourmeals").attributes["pending"] == 0
         print("WebSocket smoke test passed")
         assert await manager.async_unload(entry.entry_id)
     finally:

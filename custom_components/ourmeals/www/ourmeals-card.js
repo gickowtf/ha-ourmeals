@@ -38,6 +38,19 @@ label{display:block}.flex,.bar,.person,.check{display:flex;align-items:center;ga
 .slot .add{padding:0;min-height:36px;width:36px;flex:none;font-size:21px}
 .meal{display:block;margin:2px 0 3px;padding:5px 7px;min-height:36px;line-height:1.55;
   background:var(--card-background-color,#fff);text-align:left;color:inherit;width:100%;border-radius:8px}
+.meal:has(.grip){cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  display:flex;align-items:center;padding:0 7px 0 0}
+.grip{flex:none;display:grid;place-items:center;touch-action:none;width:32px;min-height:40px;
+  align-self:stretch;color:var(--sub);font-size:20px;line-height:1}
+.dragging .slot[data-drop]{outline:1px dashed var(--accent)}
+.dragging .slot.over{outline:2px solid var(--accent);background:var(--wash)}
+.moving{opacity:.55}
+.float-meal{position:fixed;inset:auto;margin:0;pointer-events:none;z-index:9999;max-width:min(82vw,330px);
+  transform:translate(-50%,-100%);background:var(--card-background-color,#fff);color:var(--primary-text-color,#24282b);
+  border:2px solid var(--accent);border-radius:12px;padding:8px 12px;box-shadow:0 4px 16px #0003;
+  font:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.float-meal.remove{background:var(--error-color,#b3261e);color:white;border-color:transparent}
+.delete-meal{color:var(--error-color,#c44)}
 .meal .done{color:var(--success-color,#219653);font-weight:bold}
 .meal .tag,.meal .ritual{padding:2px 4px;line-height:1.3;vertical-align:middle;margin-inline-start:3px}
 .meal small{margin-inline-start:5px}.cancelled{text-decoration:line-through;color:var(--sub)}
@@ -111,7 +124,16 @@ class OurMeals extends HTMLElement {
     this.attachShadow({mode:"open"});
     this.shadowRoot.innerHTML=`<style>${css}</style><ha-card><div role="alert" class="warn"></div><main></main></ha-card>`;
     this.main=this.shadowRoot.querySelector("main");
+    this.main.addEventListener("pointerdown",e=>this.startDrag(e));
+    this.main.addEventListener("pointermove",e=>this.moveDrag(e));
+    this.main.addEventListener("pointerup",e=>this.endDrag(e).catch(err=>this.error(err)));
+    for(const event of ["pointercancel","lostpointercapture"]){
+      this.main.addEventListener(event,e=>{if(this.drag?.pointer===e.pointerId)this.cancelDrag()});
+    }
+    this.onEscape=e=>{if(e.key==="Escape")this.cancelDrag()};
+    this.onBlur=()=>this.cancelDrag();
     this.main.addEventListener("click", e=>{
+      if(e.detail&&this.suppressClick){this.suppressClick=false;return}
       const b=e.target.closest("button");
       if(b && !this.busy) this.act(b.dataset.act,b.dataset.key).then(()=>{
         if(["add","edit","stats","settings","suggest","back","eaten","planned","cancelled","accept","apply","library","category-page","save-categories"].includes(b.dataset.act)
@@ -156,11 +178,17 @@ class OurMeals extends HTMLElement {
     }
   }
   connectedCallback(){
+    window.addEventListener("keydown",this.onEscape);
+    window.addEventListener("blur",this.onBlur);
     if(this._hass && this.page==="plan") this.load();
     clearInterval(this.timer);
     this.timer=setInterval(()=>{if(this.page==="plan" && !this.busy && !document.hidden) this.load()},60000);
   }
-  disconnectedCallback(){clearInterval(this.timer)}
+  disconnectedCallback(){
+    this.cancelDrag();clearInterval(this.timer);
+    window.removeEventListener("keydown",this.onEscape);
+    window.removeEventListener("blur",this.onBlur);
+  }
   get de(){return (this.config?.language || this._hass?.language || "en").startsWith("de")}
   t(de,en){return this.de?de:en}
   get admin(){return !!this._hass.user?.is_admin}
@@ -203,7 +231,7 @@ class OurMeals extends HTMLElement {
     if(!this.data) this.main.innerHTML=btn("back",this.t("Neu laden","Reload"));
   }
   async load(){
-    if(this.busy || !this._hass) return;
+    if(this.busy || this.drag || !this._hass) return;
     this.busy=true;
     const mode=this.mode;
     try{
@@ -222,13 +250,14 @@ class OurMeals extends HTMLElement {
     }finally{this.busy=false}
   }
   render(){
+    this.cancelDrag();
     this.shadowRoot.querySelector('[role=alert]').textContent="";
     const title={plan:this.config?.title||"ourMeals",edit:this.t("Mahlzeit","Meal"),
       settings:this.t("Einstellungen","Settings"),stats:this.t("Statistik","Statistics"),
       categoryPage:this.t("Kategorien & Regeln","Categories & rules"),
       library:this.t("Gerichte","Dishes"),suggestionsPage:this.t("Vorschläge","Suggestions")+" · "+this.views[this.mode]}[this.page];
     this.main.innerHTML=`<div class="stack"><div class="bar"><div class="flex">
-      <img class="brand" alt="" src="/ourmeals-static/icon.png?v=0.5.0"><h2>${esc(title)}</h2></div>
+      <img class="brand" alt="" src="/ourmeals-static/icon.png?v=0.6.0"><h2>${esc(title)}</h2></div>
       <div class="flex">${this.page==="plan"?btn("library",this.t("Gerichte","Dishes"))+btn("stats",this.t("Statistik","Statistics"))+
         (this.admin?btn("settings",this.t("Einstellungen","Settings")):""):btn("back",this.t("‹ Zurück","‹ Back"))}
       </div></div>${this[this.page]()}</div>`;
@@ -256,7 +285,7 @@ class OurMeals extends HTMLElement {
         <div class="grid">${!active.length?`<small>${this.t("Keine Mahlzeiten eingerichtet","No meal slots configured")}</small>`:""}${active.map(s=>{
         const list=meals.filter(m=>m.date===iso&&m.slot===s.id);
         const addLabel=esc(this.t("Gericht hinzufügen","Add dish")+" · "+s.name+" · "+this.date(iso,true));
-        return `<section class="slot"><div class="bar"><strong>${esc(s.name)}</strong><small>${s.time}</small>
+        return `<section class="slot" ${s.days.includes(dow)?`data-drop="${iso}|${s.id}"`:""}><div class="bar"><strong>${esc(s.name)}</strong><small>${s.time}</small>
           ${s.days.includes(dow)?`<button type="button" class="add" data-act="add" data-key="${iso}|${s.id}"
             aria-label="${addLabel}" title="${addLabel}">＋</button>`:""}</div>
           ${list.map(m=>{
@@ -265,7 +294,9 @@ class OurMeals extends HTMLElement {
             const ritual=this.t("Ritual","Weekly");
             const repeat=m.ritual?`<span class="ritual" role="img" title="${ritual}" aria-label="${ritual}">↻</span>`:"";
             const group=names.length===people.length?"":`<small>${esc(names.join(", "))}</small>`;
-            return btn("edit",`${done}<strong class="${m.status}" title="${this.status(m.status)}">${esc(this.dish(m.dish))}</strong>${repeat}${this.icons(m.dish)}${group}`,m.id,"meal");
+            const hint=this.t("Ziehen zum Verschieben, schütteln zum Löschen","Drag to move, shake to delete");
+            const grip=m.status==="planned"?`<span class="grip" aria-hidden="true" title="${hint}">⠿</span>`:"";
+            return btn("edit",`${grip}<span>${done}<strong class="${m.status}" title="${this.status(m.status)}">${esc(this.dish(m.dish))}</strong>${repeat}${this.icons(m.dish)}${group}</span>`,m.id,"meal");
           }).join("")}</section>`;
       }).join("")}</div></div>`;
     }).join("");
@@ -276,6 +307,100 @@ class OurMeals extends HTMLElement {
       <div class="bar">${btn("today",this.t("Diese Woche","This week"))}
       ${btn("suggest",this.t("Freie Mahlzeiten füllen","Suggest meals"),"","soft")}</div><div>${days}</div>
       ${this.config?.show_goals===false?"":this.goals()}`;
+  }
+  deleteMeal(m){
+    const summary=[this.dish(m.dish),this.date(m.date,true),this.getSlot(m.slot).name].join(" · ");
+    const warning=m.status==="eaten"?this.t("Die Bewertungen dieses Termins werden ebenfalls gelöscht.","This also deletes ratings for this occurrence."):
+      this.t("Das Gericht und andere Termine bleiben erhalten.","The dish and other dates are kept.");
+    if(confirm(summary+"\n\n"+this.t("Diesen Eintrag aus dem Plan löschen?","Delete this entry from the plan?")+"\n"+warning))
+      return this.commit("delete",{id:m.id,date:m.date});
+  }
+  startDrag(e){
+    if(!e.isPrimary||e.button!==0||this.drag)return;
+    this.suppressClick=false;
+    const source=e.target.closest(".meal");
+    if(!source||this.busy||!source.querySelector(".grip"))return;
+    // Keep ordinary touch scrolling available outside the handle.
+    if(e.pointerType!=="mouse"&&!e.target.closest(".grip"))return;
+    const meal=this.data.meals.find(m=>m.id===source.dataset.key);
+    source.setPointerCapture(e.pointerId);
+    this.drag={source,meal,pointer:e.pointerId,x:e.clientX,y:e.clientY,
+      edge:e.clientX,direction:0,turns:[],remove:false};
+  }
+  moveDrag(e){
+    const d=this.drag;
+    if(!d||d.pointer!==e.pointerId)return;
+    if(!d.ghost){
+      if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<7)return;
+      this.suppressClick=true;
+      d.source.classList.add("moving");
+      this.main.classList.add("dragging");
+      d.ghost=document.createElement("div");
+      d.ghost.className="float-meal";
+      this.shadowRoot.append(d.ghost);
+      if(d.ghost.showPopover){d.ghost.popover="manual";d.ghost.showPopover()}
+      // HA may scroll inside its own shadow host instead of the window.
+      for(let node=this;node;node=node.parentElement||node.getRootNode().host){
+        if(node.scrollHeight>node.clientHeight&&/auto|scroll/.test(getComputedStyle(node).overflowY)){
+          d.scroller=node;break;
+        }
+      }
+      d.frame=requestAnimationFrame(()=>this.dragScroll(d));
+    }
+    d.x=e.clientX;d.y=e.clientY;
+    const dx=d.x-d.edge,sign=Math.sign(dx);
+    if(sign===d.direction)d.edge=d.x;
+    else if(Math.abs(dx)>=32){
+      if(d.direction)d.turns.push(e.timeStamp);
+      d.edge=d.x;d.direction=sign;
+      d.turns=d.turns.filter(t=>e.timeStamp-t<=950);
+      if(d.turns.length>=3)d.remove=true;
+    }
+    this.dragTarget(d);
+  }
+  dragTarget(d){
+    const hit=this.shadowRoot.elementFromPoint(d.x,d.y)?.closest("[data-drop]");
+    const target=!d.remove&&hit&&hit.dataset.drop!==d.meal.date+"|"+d.meal.slot?hit:null;
+    if(d.target!==target){
+      d.target?.classList.remove("over");d.target=target;target?.classList.add("over");
+    }
+    d.ghost.classList.toggle("remove",d.remove);
+    d.ghost.textContent=d.remove?this.t("Loslassen zum Löschen …","Release to delete …"):this.dish(d.meal.dish);
+    const half=d.ghost.offsetWidth/2+4;
+    d.ghost.style.left=Math.max(half,Math.min(innerWidth-half,d.x))+"px";
+    d.ghost.style.top=(d.y<70?d.y+65:d.y-14)+"px";
+  }
+  dragScroll(d){
+    if(this.drag!==d)return;
+    const box=d.scroller?.getBoundingClientRect();
+    const top=Math.max(0,box?.top||0),bottom=Math.min(innerHeight,box?.bottom??innerHeight);
+    const speed=d.y<top+50?-10:d.y>bottom-50?10:0;
+    if(speed&&!d.remove){
+      (d.scroller||window).scrollBy({top:speed,behavior:"instant"});
+      this.dragTarget(d);
+    }
+    d.frame=requestAnimationFrame(()=>this.dragScroll(d));
+  }
+  cancelDrag(){
+    const d=this.drag;
+    if(!d)return;
+    this.drag=null;
+    cancelAnimationFrame(d.frame);
+    d.ghost?.remove();d.target?.classList.remove("over");
+    this.main.classList.remove("dragging");d.source.classList.remove("moving");
+    if(d.source.hasPointerCapture(d.pointer))d.source.releasePointerCapture(d.pointer);
+  }
+  async endDrag(e){
+    const d=this.drag;
+    if(!d||d.pointer!==e.pointerId)return;
+    if(d.ghost){d.x=e.clientX;d.y=e.clientY;this.dragTarget(d)}
+    this.cancelDrag();
+    const m=d.meal;
+    if(d.remove)return this.deleteMeal(m);
+    if(!d.target)return;
+    const [date,slot]=d.target.dataset.drop.split("|");
+    await this.commit("save",{id:m.id,original_date:m.date,date,slot,name:this.dish(m.dish),
+      votes:m.votes,status:"planned"});
   }
   suggestionsPage(){
     if(!this.picks.length) return `<p>${this.t("Keine passenden Gerichte. Prüfe freie Mahlzeiten, Eignung, Wochenlimits und Wiederholungspause.","No matches. Check free slots, dish suitability, weekly limits and repeat interval.")}</p>${this.previewGoals([])}`;
@@ -306,6 +431,7 @@ class OurMeals extends HTMLElement {
       <small>${this.t("Sterne sind freiwillig. Erneut tippen löscht eine Wertung. Nur gegessene Gerichte zählen.","Stars are optional. Tap again to clear. Only eaten dishes count.")}</small>
       <div class="flex">${m.date>this.data.today?"":btn("eaten",locked?this.t("Bewertungen speichern","Save ratings"):this.t("Als gegessen speichern","Mark eaten"),"","primary")}
       ${btn("planned",locked?this.t("Bestätigung zurücknehmen","Undo confirmation"):this.t("Plan speichern","Save plan"),"","soft")}
+      ${m.id?btn("delete-meal",this.t("Aus Plan löschen","Delete from plan"),m.id,"delete-meal"):""}
       ${m.id&&!locked&&m.status!=="cancelled"?btn("cancelled",m.ritual?this.t("Diesmal auslassen","Skip this time"):this.t("Ausgefallen","Cancel meal")):""}</div>`;
   }
   options(date,slot){
@@ -817,6 +943,7 @@ class OurMeals extends HTMLElement {
       this.browseWeek=a==="today"?null:dateAt(this.data.week,a==="prev"?-7:7);
       return this.load();
     }
+    if(a==="delete-meal")return this.deleteMeal(this.data.meals.find(m=>m.id===k));
     if(a==="add"){
       const [date,slot]=k.split("|"), ids=this.getSlot(slot).people;
       const people=ids.length?ids:this.data.people.map(p=>p.id);

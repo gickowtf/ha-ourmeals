@@ -97,7 +97,7 @@ class Categories(unittest.TestCase):
         self.assertEqual(self.v["meals"], legacy["meals"])
         self.assertEqual(self.v["sources"], [self.kita])
         migrated = self.call("export")
-        self.assertEqual(3, migrated["version"])
+        self.assertEqual(4, migrated["version"])
         self.assertEqual(migrated, Store(self.store.path).request(dict(action="export"), TODAY))
         self.call("import", backup=deepcopy(legacy))
         self.assertEqual(self.v["people"], legacy["people"])
