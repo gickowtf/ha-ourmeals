@@ -205,7 +205,7 @@ class OurMeals extends HTMLElement {
       if(e.detail&&this.suppressClick){this.suppressClick=false;return}
       const b=e.target.closest("button");
       const target=e.target.closest("[data-drop]");
-      if(this.choice&&target&&!this.busy){
+      if(this.choice&&target&&!this.busy&&(!b||b.dataset.act==="add")){
         this.addFromPicker(this.choice,target.dataset.drop).catch(err=>this.error(err));
         return;
       }
@@ -405,7 +405,7 @@ class OurMeals extends HTMLElement {
       const r=stats[d.id],last=r.last?this.date(r.last)+" "+r.last.slice(0,4):this.t("Noch nie","Never");
       const points=sort==="weight"?Math.round(weights[d.id])+this.t(" Pkt. · "," pts · "):"";
       return `<button type="button" class="pick-source" data-act="choose" data-key="${d.id}" aria-pressed="false">
-        <span class="grip" aria-hidden="true">⠿</span><span><strong>${esc(d.name)}</strong>${this.icons(d.id)}
+        <span class="grip" aria-hidden="true">⠿</span><span><strong>${esc(d.name)}</strong>${this.icons(d.id,d.categories||[])}
         <small>${points}${this.score(r.average)} · ${last}</small></span></button>`;
     }).join("")||`<small>${this.t("Keine passenden Gerichte","No matching dishes")}</small>`;
     this.find(".picker-list").scrollTop=0;
@@ -611,8 +611,8 @@ class OurMeals extends HTMLElement {
   tag(c){
     return `<span class="tag" style="--tag:${esc(c.color)}">${esc(c.icon)} ${esc(c.name)}</span>`;
   }
-  icons(key){
-    return (this.dishRow(key)?.categories||[]).map(i=>{
+  icons(key,ids=this.dishRow(key)?.categories||[]){
+    return ids.map(i=>{
       const c=this.category(i),name=esc(c.name);
       return `<span class="tag" role="img" style="--tag:${esc(c.color)}" title="${name}" aria-label="${name}">${esc(c.icon.trim()||"🏷️")}</span>`;
     }).join("");
@@ -1058,7 +1058,7 @@ class OurMeals extends HTMLElement {
   async act(a,k){
     if(a==="drawer"){
       this.drawer=!this.drawer;this.render();
-      this.find(this.drawer?"#picker-search":".picker-toggle")?.focus({preventScroll:true});
+      if(!this.drawer||this.desktop.matches)this.find(this.drawer?"#picker-search":".picker-toggle")?.focus({preventScroll:true});
       return;
     }
     if(a==="choose"){this.chooseDish(this.choice===k?null:k);return}

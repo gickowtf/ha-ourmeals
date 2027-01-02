@@ -31,6 +31,17 @@ Die Tagesansichten folgen dem lokalen Tageswechsel. Beim Wechsel zu **Woche** ö
 
 Ein **✓** vor dem Gericht bedeutet, dass es als gegessen bestätigt wurde. **↻** kennzeichnet ein Ritual. Die farbig umrahmten Emojis zeigen die Kategorien. Essen nur einzelne Personen mit, stehen ihre Namen beim Gericht. Tippe auf das Gericht, um Kategorienamen zu lesen oder Sterne zu vergeben.
 
+### Gerichte direkt aus der Auswahl einplanen
+
+**☰ Auswahl** öffnet die Liste aller aktiven Gerichte. Sie steht rechts neben dem Plan, bei weniger als 740 Pixeln Karteninnenbreite darüber. Ziehe ein Gericht auf den gewünschten Tag und die passende Mahlzeit. Alternativ wähle es mit einem Klick aus und drücke **＋** am Ziel. Escape hebt die Auswahl auf.
+
+- Ein neuer Eintrag übernimmt die Standardteilnehmer der Zielmahlzeit. Andere Gerichte bleiben dort erhalten. Die Vorlage bleibt in der Liste. Durch Ziehen im Plan verschiebst du dagegen einen vorhandenen Eintrag.
+- Suche und Filter für Mahlzeit und Kategorien lassen sich kombinieren. Alle angehakten Kategorien müssen passen. Gerichte ohne Einschränkung der Mahlzeit passen zu jeder Mahlzeit. Die Filter bleiben beim Einplanen erhalten.
+- **Gewichtung** sortiert nach den eingestellten Werten für Geschmack und Abwechslung. Die Punkte nutzen die Familienwertung (ohne Bewertung 3 von 5) und den Abstand zum nächsten geplanten oder gegessenen Vorkommen bis maximal 28 Tage. Bezugstag ist heute, bei anderen Wochen der angezeigte Montag. Die Punkte sind keine Prozentangabe. Der automatische Planer prüft zusätzlich Ziele, Grenzen und die Teilnehmer des konkreten Termins. Für die manuelle Planung bleiben auch Rituale und rein manuelle Gerichte verfügbar.
+- Weitere Sortierungen sind **A–Z**, **Bewertung** und **Am längsten her**. Letztere zeigt noch nie gegessene Gerichte zuerst.
+
+Unter **Karteneditor → Gerichteauswahl neben dem Plan** bestimmt **Automatisch** (`dish_sidebar: auto`) anhand des primären Zeigegeräts, ob die Schaltfläche erscheint. Dazu muss es präzise zeigen und über Elemente fahren können. Bei Hybridgeräten kannst du **Immer** (`always`) oder **Nie** (`never`) wählen. Die Einstellung gilt je Karte.
+
 ### Gerichte verschieben und löschen
 
 - **Verschieben** – Ziehe ein geplantes Gericht mit der Maus oder auf dem Touchscreen am Griff **⠿** auf eine andere sichtbare Mahlzeit. Lass über dem hervorgehobenen Ziel los. Die Teilnehmer bleiben beim Gericht. Bereits eingetragene Gerichte bleiben am Ziel erhalten. Außerhalb eines Ziels loslassen oder Escape drücken bricht das Verschieben ab.
@@ -136,6 +147,14 @@ Add multiple dishes per meal using **＋** next to the time. Each dish has indep
 
 The household is stored in `ourmeals.sqlite3` in the HA configuration directory and survives removal. Anyone with sensor read access can view the shared plan and ratings. Editing requires control permission. Admins can export personal data or replace all data from a backup. Export before importing. Imports are limited to 5 MB.
 
+### Dish sidebar
+
+Open **☰ Pick dishes** and drag an active dish onto a meal slot, or select it and press **＋** at the destination. This creates a new entry with the slot’s default participants. The source and other meals remain intact. Search by name and filter by meal slot and any combination of required categories. Filters persist between drops.
+
+Sort by weight, name, rating or least recently eaten. Weight combines the household taste and variety settings with the family rating and the gap to the nearest occurrence, relative to today or the Monday of another displayed week. These are base points before slot-specific planning rules.
+
+The card editor’s **Dish sidebar** setting (`dish_sidebar`) supports `auto` (primary pointer is fine and supports hover), `always` and `never`. On narrow cards the picker opens above the plan.
+
 ### Move and delete entries
 
 Drag a planned dish to a highlighted meal slot with the mouse or use the **⠿** handle on a touchscreen. Existing dishes at the destination and the dish’s participants are preserved. For other weeks, edit the date and meal slot directly.
@@ -181,6 +200,7 @@ type: custom:ourmeals-card
 title: ourMeals
 view: week
 compact_week: true
+dish_sidebar: auto
 language: de
 entity: sensor.ourmeals
 show_goals: true

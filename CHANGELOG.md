@@ -1,3 +1,12 @@
+## ourMeals 0.8.0
+
+- **☰ Auswahl** öffnet am PC die Liste aktiver Gerichte. Aus der Liste auf eine Mahlzeit ziehen oder auswählen und am Ziel **＋** drücken.
+- Suche, Mahlzeitenfilter und mehrere Kategorien kombinieren. Nach Gewichtung, Name, Bewertung oder letztem Essen sortieren.
+- Im Karteneditor lässt sich die Schaltfläche automatisch, immer oder nie anzeigen. Auf schmalen Karten öffnet sich die Liste über dem Plan.
+- Nach dem Update Home Assistant neu starten und das Dashboard neu laden. Das Datenformat bleibt unverändert.
+
+**English** · Open **Pick dishes** to filter, sort and drag dishes onto the plan. Choose automatic, always or never in the card editor. Restart Home Assistant and reload the dashboard after updating.
+
 ## ourMeals 0.7.0
 
 - **5 Tage** zeigt heute und die nächsten vier Kalendertage. Die Ansicht rückt beim Tageswechsel automatisch weiter.
