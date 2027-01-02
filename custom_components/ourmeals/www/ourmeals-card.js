@@ -116,6 +116,40 @@ textarea{resize:vertical;display:block;width:100%;margin:7px 0;font:inherit;font
 [hidden]{display:none!important}summary{cursor:pointer;padding:9px 0}details{border-bottom:1px solid var(--line)}
 @container(max-width:480px){.day{grid-template-columns:1fr}.grid{grid-template-columns:1fr}
 .day>strong{display:flex;gap:7px}button{min-height:44px}.stars button{width:42px}}
+/* Use the actual card width so a sidebar card keeps the phone layout. */
+.week-nav{display:grid;gap:12px}
+@container(min-width:880px){
+  .week-board{grid-template-columns:1fr minmax(290px,30%) auto;gap:6px 12px;align-items:center}
+  .week-board>.bar{display:contents}
+  .week-board>.bar>.flex:first-child{flex-wrap:nowrap}
+  .week-board>.bar>.flex:last-child{grid-area:1/3;justify-content:flex-end;gap:0}
+  .week-board>.views{grid-area:1/2}
+  .week-board>.week-nav,.week-board>.week-days,.week-board>.goals{grid-column:1/-1}
+  .week-board>.week-nav{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px}
+  .week-board .week-nav>.bar{gap:12px}
+  .week-board .week-days{display:grid;gap:5px}
+  .week-board .day{grid-template-columns:104px minmax(0,1fr);gap:8px;
+    min-height:56px;border:0;padding:0;line-height:1.35}
+  .week-board .day>strong{display:flex;flex-direction:column;justify-content:center;padding-left:6px}
+  .week-board .day:has(.today){background:var(--wash);border-radius:12px;box-shadow:inset 3px 0 var(--accent)}
+  .week-board .today span{font-size:12px}
+  .week-board .grid{grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:6px}
+  .week-board .slot{display:grid;grid-template-columns:clamp(94px,9cqw,136px) minmax(0,1fr) 42px;
+    grid-template-rows:1fr 1fr;align-items:center;padding:4px 5px 4px 10px;column-gap:5px}
+  .week-board .slot>.bar{display:contents}
+  .week-board .slot>.bar strong{grid-area:1/1;align-self:end}
+  .week-board .slot>.bar small{grid-area:2/1;align-self:start;font-variant-numeric:tabular-nums}
+  .week-board .slot .add{grid-area:1/3/3/4;width:42px;min-height:44px}
+  .week-board .dishes{grid-area:1/2/3/3;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+  .week-board .meal{flex:1 1 auto;width:auto;max-width:100%;margin:0;min-height:44px;line-height:1.35}
+  .week-board .grip{width:36px;min-height:44px}
+  .week-board .meal small{display:inline}
+  .week-board>.goals{padding-block:0}
+}
+@container(min-width:1080px){
+  .week-board{grid-template-columns:1fr 340px 1fr}
+  .week-board .week-days{min-height:clamp(430px,calc(100dvh - 235px),680px)}
+}
 `;
 
 class OurMeals extends HTMLElement {
@@ -256,8 +290,9 @@ class OurMeals extends HTMLElement {
       settings:this.t("Einstellungen","Settings"),stats:this.t("Statistik","Statistics"),
       categoryPage:this.t("Kategorien & Regeln","Categories & rules"),
       library:this.t("Gerichte","Dishes"),suggestionsPage:this.t("Vorschläge","Suggestions")+" · "+this.views[this.mode]}[this.page];
-    this.main.innerHTML=`<div class="stack"><div class="bar"><div class="flex">
-      <img class="brand" alt="" src="/ourmeals-static/icon.png?v=0.6.0"><h2>${esc(title)}</h2></div>
+    const board=this.page==="plan"&&this.mode==="week"&&this.config?.compact_week!==false;
+    this.main.innerHTML=`<div class="stack${board?" week-board":""}"><div class="bar"><div class="flex">
+      <img class="brand" alt="" src="/ourmeals-static/icon.png?v=0.6.1"><h2>${esc(title)}</h2></div>
       <div class="flex">${this.page==="plan"?btn("library",this.t("Gerichte","Dishes"))+btn("stats",this.t("Statistik","Statistics"))+
         (this.admin?btn("settings",this.t("Einstellungen","Settings")):""):btn("back",this.t("‹ Zurück","‹ Back"))}
       </div></div>${this[this.page]()}</div>`;
@@ -280,7 +315,7 @@ class OurMeals extends HTMLElement {
       if(!active.length&&!compact) return "";
       const relative=iso===today?this.t("Heute","Today"):this.t("Morgen","Tomorrow");
       const heading=compact?`${relative} <small>${this.date(iso,true)}</small>`:
-        this.date(iso,true)+(iso===today?" "+relative:"");
+        this.date(iso,true)+(iso===today?` <span>${relative}</span>`:"");
       return `<div class="day" data-date="${iso}"><strong class="${iso===today?"today":""}">${heading}</strong>
         <div class="grid">${!active.length?`<small>${this.t("Keine Mahlzeiten eingerichtet","No meal slots configured")}</small>`:""}${active.map(s=>{
         const list=meals.filter(m=>m.date===iso&&m.slot===s.id);
@@ -288,7 +323,7 @@ class OurMeals extends HTMLElement {
         return `<section class="slot" ${s.days.includes(dow)?`data-drop="${iso}|${s.id}"`:""}><div class="bar"><strong>${esc(s.name)}</strong><small>${s.time}</small>
           ${s.days.includes(dow)?`<button type="button" class="add" data-act="add" data-key="${iso}|${s.id}"
             aria-label="${addLabel}" title="${addLabel}">＋</button>`:""}</div>
-          ${list.map(m=>{
+          <div class="dishes">${list.map(m=>{
             const names=people.filter(p=>p.id in m.votes).map(p=>p.name);
             const done=m.status==="eaten"?`<span class="done" role="img" aria-label="${this.status(m.status)}">✓</span>&nbsp;`:"";
             const ritual=this.t("Ritual","Weekly");
@@ -297,15 +332,15 @@ class OurMeals extends HTMLElement {
             const hint=this.t("Ziehen zum Verschieben, schütteln zum Löschen","Drag to move, shake to delete");
             const grip=m.status==="planned"?`<span class="grip" aria-hidden="true" title="${hint}">⠿</span>`:"";
             return btn("edit",`${grip}<span>${done}<strong class="${m.status}" title="${this.status(m.status)}">${esc(this.dish(m.dish))}</strong>${repeat}${this.icons(m.dish)}${group}</span>`,m.id,"meal");
-          }).join("")}</section>`;
+          }).join("")}</div></section>`;
       }).join("")}</div></div>`;
     }).join("");
     if(compact)return switcher+`<div class="compact">${days}</div>`+btn("suggest",
       length===1?this.t("Für heute vorschlagen","Suggest for today"):this.t("Für beide Tage vorschlagen","Suggest for both days"),"","soft");
-    return switcher+`<div class="bar">${btn("prev","‹ "+this.t("Zurück","Prev"))}<strong>${this.date(week)} – ${this.date(end)} ${end.slice(0,4)}</strong>
+    return switcher+`<div class="week-nav"><div class="bar">${btn("prev","‹ "+this.t("Zurück","Prev"))}<strong>${this.date(week)} – ${this.date(end)} ${end.slice(0,4)}</strong>
       ${btn("next",this.t("Weiter","Next")+" ›")}</div>
       <div class="bar">${btn("today",this.t("Diese Woche","This week"))}
-      ${btn("suggest",this.t("Freie Mahlzeiten füllen","Suggest meals"),"","soft")}</div><div>${days}</div>
+      ${btn("suggest",this.t("Freie Mahlzeiten füllen","Suggest meals"),"","soft")}</div></div><div class="week-days">${days}</div>
       ${this.config?.show_goals===false?"":this.goals()}`;
   }
   deleteMeal(m){
@@ -1034,6 +1069,7 @@ class Editor extends HTMLElement {
     <label>${de?"Sprache":"Language"}<select name="language">
     ${opt("","Home Assistant",!c.language)}${opt("de","Deutsch",c.language==="de")}${opt("en","English",c.language==="en")}</select></label>
     <label>${de?"Sensor für Aktualisierungen":"Update sensor"}<input name="entity" value="${esc(c.entity||"sensor.ourmeals")}"></label>
+    <label class="check"><input type="checkbox" name="compact_week" ${checked(c.compact_week!==false)}>${de?"Kompakte Woche auf breiten Karten":"Compact week on wide cards"}</label>
     <label class="check"><input type="checkbox" name="show_goals" ${checked(c.show_goals!==false)}>${de?"Wochenziele in der Wochenansicht anzeigen":"Show goals in week view"}</label></div>`;
   }
 }

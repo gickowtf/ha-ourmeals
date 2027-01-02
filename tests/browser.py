@@ -316,12 +316,81 @@ def gestures(page, db):
     assert not errors, errors
 
 
+def tablet(page, db):
+    """Measure a 1280 × 800 kiosk with outer dashboard margins and split dinners."""
+    from datetime import date
+
+    today = date(2027, 1, 2)
+    data = db.request(dict(action="view"), today, (["Ada", "Bo", "Cy", "Dee", "Em"], True))
+    school, _, dinner = data["slots"]
+    dinner["days"] = list(range(1, 8))
+    data = db.request(dict(action="settings", revision=data["revision"], people=data["people"],
+                           slots=[school, dinner], rules=data["rules"]), today)
+    people = [person["id"] for person in data["people"]]
+
+    def put(offset, slot, name, group):
+        nonlocal data
+        day = date(2026, 12, 28) + timedelta(days=offset)
+        data = db.request(dict(action="save", revision=data["revision"], date=str(day),
+                               slot=slot["id"], name=name, votes=dict.fromkeys(group),
+                               status="eaten" if day < today else "planned"), today)
+
+    for name, group in [("Gemüsepfanne", people[:2]), ("Tomatensuppe", people[2:3]),
+                        ("Kürbissuppe", people[3:])]:
+        put(2, dinner, name, group)
+    put(6, dinner, "Brot", people)
+    for category in data["categories"][:2]:
+        data = db.request(dict(action="dish_cells", revision=data["revision"],
+                               ids=[d["id"] for d in data["dishes"]], field="categories",
+                               key=category["id"], value=True), today)
+    page.set_default_timeout(5000)
+    page.expose_function("callStore", lambda msg: db.request(msg["command"], today))
+    page.set_content("""<!doctype html><body style="margin:12px 32px;font:14px/22px Arial">
+      <style>body{background:#121212;color:#eee;--card-background-color:#1d1d1d;
+      --secondary-background-color:#272727;--primary-color:#009aca}</style></body>""")
+    page.add_script_tag(path=str(COMP / "www" / "ourmeals-card.js"))
+    page.evaluate("""() => {
+        const c = document.createElement('ourmeals-card');
+        c.setConfig({title:'ourMeals'});
+        document.body.append(c);
+        c.hass = {user:{is_admin:true},states:{},language:'de',callWS:window.callStore};
+    }""")
+
+    def measure(expected):
+        page.locator(".meal").nth(expected-1).wait_for()
+        assert page.locator(".day").count() == 7
+        assert page.locator(".slot").count() == 12
+        assert page.locator(".meal").count() == expected
+        bounds = page.locator("ha-card").evaluate("""card => {
+          const board = card.querySelector('.week-board');
+          return [board.querySelector('.day').getBoundingClientRect().top,
+                  card.getBoundingClientRect().bottom,document.documentElement.scrollWidth,
+                  [...board.querySelectorAll('.slot,.meal')].every(el=>
+                    el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().bottom<=innerHeight)];
+        }""")
+        print("Kiosk", expected, "entries: first row, card bottom, width, fits", bounds, flush=True)
+        assert bounds[0] < 145 and bounds[1] <= 788 and bounds[2] <= 1280 and bounds[3], bounds
+
+    measure(4)
+    for n in range(5):
+        put(n, school, "Nudeln mit Tomatensauce", people[:2])
+    for n in (0, 1, 3, 4, 5):
+        put(n, dinner, "Kartoffeln mit Kräuterquark", people)
+    page.evaluate("document.querySelector('ourmeals-card').load()")
+    measure(14)
+    page.evaluate("document.querySelector('ourmeals-card').setConfig({compact_week:false})")
+    assert page.locator(".week-board").count() == 0
+    assert page.locator(".day").count() == 7
+
+
 if __name__ == "__main__":
     with TemporaryDirectory() as tmp, sync_playwright() as pw:
         store = Store(Path(tmp) / "browser.sqlite3")
         store.request({"action": "view"}, TODAY, (["Ada", "Bo"], True))
         browser = pw.chromium.launch(channel='chrome' if which('google-chrome') else None)
         try:
+            tablet(browser.new_page(viewport={"width": 1280, "height": 800}),
+                   Store(Path(tmp) / "tablet.sqlite3"))
             smoke(browser.new_page(), store)
             gestures(browser.new_page(has_touch=True, viewport={"width": 390, "height": 950}),
                      Store(Path(tmp) / "gestures.sqlite3"))
