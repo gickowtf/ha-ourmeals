@@ -16,15 +16,16 @@ Alternativ den Inhalt von `ourmeals.zip` in das Verzeichnis `config/custom_compo
 
 ### Ansicht je Dashboard-Karte
 
-Oben auf der Karte wechselst du direkt zwischen **Heute**, **Heute + Morgen** und **Woche**. Die Auswahl gilt für diese Karte, bis sie neu geladen wird. Unter **Karteneditor → Startansicht** legst du fest, welche Ansicht danach erscheint. Alle Karten verwenden denselben Haushalt.
+Oben auf der Karte wechselst du direkt zwischen **Heute**, **Heute + Morgen**, **5 Tage** und **Woche**. Die Auswahl gilt für diese Karte, bis sie neu geladen wird. Unter **Karteneditor → Startansicht** legst du fest, welche Ansicht danach erscheint. Alle Karten verwenden denselben Haushalt.
 
 | Ansicht | YAML-Wert für `view` | Anzeige |
 |---|---|---|
 | Eine Woche | `week` | Montag bis Sonntag mit Navigation, Zufallsplanung und optionalen Wochenzielen. Standard für vorhandene Karten. |
+| 5 Tage ab heute | `five_days` | Heute und die vier folgenden Kalendertage. Beim Tageswechsel rückt der Plan automatisch einen Tag weiter. |
 | Heute + Morgen | `today_tomorrow` | Zwei aufeinanderfolgende Tage, auch von Sonntag auf Montag. |
 | Nur heute | `today` | Nur der aktuelle Tag in der Zeitzone von Home Assistant. |
 
-Auf breiten Karten ab 880 Pixeln Innenbreite nutzt **Woche** automatisch zwei Kopfzeilen. Uhrzeit und Mahlzeit stehen neben den Gerichten. Auch auf dem Tablet bleiben die Namen und die Griffe zum Verschieben sichtbar. Über **Karteneditor → Kompakte Woche auf breiten Karten** kannst du für jede Karte zum bisherigen Layout zurückkehren (`compact_week: false`). Für einen reinen Wochenplan auf dem Wanddisplay kannst du die Wochenziele unter dem Plan ausblenden (`show_goals: false`). Viele Einträge oder lange Namen dürfen weiterhin umbrechen.
+Auf breiten Karten ab 880 Pixeln Innenbreite nutzen **5 Tage** und **Woche** automatisch zwei Kopfzeilen. Uhrzeit und Mahlzeit stehen neben den Gerichten. Auch auf dem Tablet bleiben die Namen und die Griffe zum Verschieben sichtbar. Über **Karteneditor → 5 Tage und Woche auf breiten Karten kompakt anzeigen** kannst du für jede Karte zum bisherigen Layout zurückkehren (`compact_week: false`). Für einen reinen Wochenplan auf dem Wanddisplay kannst du die Wochenziele unter dem Plan ausblenden (`show_goals: false`). Viele Einträge oder lange Namen dürfen weiterhin umbrechen.
 
 Die Tagesansichten folgen dem lokalen Tageswechsel. Beim Wechsel zu **Woche** öffnet sich die aktuelle Woche. Wenn du vor- oder zurückblätterst, bleibt die gewählte Woche stehen. Mit **Diese Woche** kehrst du zur automatischen Anzeige zurück.
 
@@ -108,9 +109,9 @@ Der Planer prüft zuerst Obergrenzen und die Eignung der Gerichte. Er sucht dann
 
 Die Statistik berechnet für jedes Gericht zunächst den persönlichen Mittelwert. Aus diesen Werten entsteht die Familienwertung. Wer öfter abstimmt, hat damit dasselbe Gewicht wie andere Personen. Fehlende Sterne werden ausgelassen.
 
-Die Vorschläge betreffen nur freie, freigeschaltete Mahlzeiten ab heute im sichtbaren Zeitraum. **Für heute vorschlagen** berücksichtigt nur den aktuellen Tag, **Für beide Tage vorschlagen** zusätzlich morgen. **Freie Mahlzeiten füllen** gilt für die angezeigte Woche. Erst **Auswahl einplanen** speichert die angehakten Vorschläge.
+Die Vorschläge betreffen nur freie, freigeschaltete Mahlzeiten ab heute im sichtbaren Zeitraum. **Für heute vorschlagen** berücksichtigt nur den aktuellen Tag, **Für beide Tage vorschlagen** zusätzlich morgen. **Für 5 Tage vorschlagen** reicht von heute bis einschließlich des vierten Folgetags. **Freie Mahlzeiten füllen** gilt für die angezeigte Woche. Erst **Auswahl einplanen** speichert die angehakten Vorschläge.
 
-Wochenziele und Obergrenzen berücksichtigen auch Einträge außerhalb des sichtbaren Zeitraums in derselben Woche. Am Sonntag zeigt die Vorschau für **Heute + Morgen** die Ziele beider Wochen getrennt an. Pro Woche erscheint jedes vorgeschlagene Gericht höchstens einmal. Der Mindestabstand gilt über Wochengrenzen hinweg zu geplanten und gegessenen Gerichten vor und nach dem Termin. Bei sieben Tagen Abstand ist das nächste Wochenende am selben Wochentag wieder möglich.
+Wochenziele und Obergrenzen berücksichtigen auch Einträge außerhalb des sichtbaren Zeitraums in derselben Woche. Enthält die Vorschau für **5 Tage** oder **Heute + Morgen** einen Wochenwechsel, zeigt sie die Ziele pro Kalenderwoche getrennt an. Pro Woche erscheint jedes vorgeschlagene Gericht höchstens einmal. Der Mindestabstand gilt über Wochengrenzen hinweg zu geplanten und gegessenen Gerichten vor und nach dem Termin. Bei sieben Tagen Abstand ist das nächste Wochenende am selben Wochentag wieder möglich.
 
 Die Auswahl wird ausgelost. Die relative Gewichtung ergibt sich aus der quadrierten Gruppenwertung geteilt durch 25 und dem zeitlichen Abstand zum nächsten Vorkommen, der bei 28 Tagen den Maximalwert erreicht. Beide Anteile haben getrennt einstellbare Gewichte von 0 bis 100. Unbewertete Gerichte starten mit einem neutralen Rechenwert von 3. In der Vorschau stehen die tatsächliche Gruppenwertung und das letzte Essensdatum. Nur ausgewählte Vorschläge werden übernommen. Wenn Gerichte fehlen, bleiben Felder frei.
 
@@ -161,11 +162,11 @@ Each category counts once per date and meal slot, across planned and eaten dishe
 
 ### Card views and weekly rituals
 
-At a card content width of 880 pixels or more, the weekly plan uses two toolbar rows and places meal times alongside dishes. Disable **Compact week on wide cards** in the card editor to restore the previous layout. Long entries wrap as needed. Hide goal summaries with `show_goals: false` if space is limited.
+At a card content width of 880 pixels or more, the week and five-day plans use two toolbar rows and places meal times alongside dishes. Disable **Compact 5-day and week views on wide cards** in the card editor to restore the previous layout. Long entries wrap as needed. Hide goal summaries with `show_goals: false` if space is limited.
 
-Switch between **Today**, **Today + tomorrow** and **Week** directly on the card. Reloading the card restores the **Card editor → Default view** setting (`today`, `today_tomorrow` or `week`, the default). Day views follow Home Assistant's local date across week and year boundaries. Switching to week view opens the current week.
+Switch between **Today**, **Today + tomorrow**, **5 days** and **Week** directly on the card. Reloading the card restores the **Card editor → Default view** setting (`today`, `today_tomorrow`, `five_days` or `week`, the default). The five-day view shows today and the next four calendar days. Day views follow Home Assistant's local date across week and year boundaries. Switching to week view opens the current week.
 
-Suggestions fill only visible, enabled, empty slots from today onwards. Apply the selection to save it. Weekly targets and limits include meals on hidden days. On Sundays, the two-day preview shows separate totals for each week. Repeat intervals still apply across the week boundary.
+Suggestions fill only visible, enabled, empty slots from today onwards. Apply the selection to save it. Weekly targets and limits include meals on hidden days. When a preview crosses a week boundary it shows separate totals for each week. Repeat intervals still apply across the week boundary.
 
 For a fixed meal such as homemade bread every Sunday evening, open **Dishes → Rituals**, choose **Dinner** and check **Su** in the bread row. Choose any combination of the available weekdays and meal slots. Meals appear from setup day onwards, using the slot's default participants. The planner reserves these slots and excludes recurring dishes from random suggestions. Planned rituals count towards weekly goals. Confirm them as eaten for statistics.
 

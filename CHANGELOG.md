@@ -1,3 +1,12 @@
+## ourMeals 0.7.0
+
+- **5 Tage** zeigt heute und die nächsten vier Kalendertage. Die Ansicht rückt beim Tageswechsel automatisch weiter.
+- Direkt auf der Karte umschalten oder unter **Karteneditor → Startansicht → 5 Tage ab heute** dauerhaft auswählen (`view: five_days`). Vorhandene Karten behalten ihre Startansicht.
+- **Für 5 Tage vorschlagen** plant nur freie Mahlzeiten in diesem Zeitraum. Beim Wochenwechsel zeigt die Vorschau die Ziele der beiden Wochen getrennt. Rituale und Wiederholungspausen bleiben berücksichtigt.
+- Auf breiten Karten greift automatisch die kompakte Tablet-Darstellung. Nach dem Update Home Assistant neu starten und das Dashboard neu laden. Das Datenformat bleibt unverändert.
+
+**English** · Select **5 days** on the card or choose it as the default in the editor. The plan follows today and the next four days. Suggestions stay within that range and respect both calendar weeks. Restart Home Assistant and reload the dashboard after updating.
+
 ## ourMeals 0.6.1
 
 - Die Wochenansicht nutzt auf breiten Karten automatisch zwei Kopfzeilen. Mahlzeiten und Uhrzeiten stehen neben den Gerichten. Mehrere Gerichte teilen sich eine Zeile, wenn der Platz reicht.
